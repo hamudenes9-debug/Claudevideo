@@ -5,6 +5,8 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#090909">
   <meta name="description" content="Siyah-beyaz, mobil uyumlu Mini Sohbet YZ arayüzü.">
+  <!-- Set this to the HTTPS origin of the separately hosted API to enable email features on GitHub Pages. -->
+  <meta name="api-base-url" content="">
   <title>Mini Sohbet YZ</title>
   <style>
     :root {
@@ -279,7 +281,7 @@
             <input class="admin-input" id="admin-token" type="password" autocomplete="current-password" placeholder="Yönetici anahtarı" aria-label="Yönetici anahtarı" required>
             <button class="admin-button" type="submit">Bağlan</button>
           </form>
-          <p class="admin-note">Gmail SMTP uygulama şifresini bu sayfaya yazma. Sunucunun gizli ortam değişkenlerine ekle: <code>GMAIL_USER</code>, <code>GMAIL_APP_PASSWORD</code>, <code>APP_PUBLIC_URL</code> ve <code>ADMIN_TOKEN</code>.</p>
+          <p class="admin-note">GitHub Pages yalnızca arayüzü barındırır; e-posta ve takip için ayrı bir Python API sunucusu gerekir. Gmail SMTP uygulama şifresini bu sayfaya yazma. Sunucu secret'larına <code>GMAIL_USER</code>, <code>GMAIL_APP_PASSWORD</code>, <code>APP_PUBLIC_URL</code> ve <code>ADMIN_TOKEN</code> ekle.</p>
         </div>
         <div class="admin-console" id="admin-console" hidden>
           <div class="admin-status" id="server-status">Sunucu durumu yükleniyor…</div>
@@ -472,9 +474,15 @@
 
       async function adminApi(path, options = {}) {
         const headers = { 'Content-Type': 'application/json', ...(adminToken ? { Authorization: `Bearer ${adminToken}` } : {}), ...(options.headers || {}) };
-        const response = await fetch(path, { ...options, headers });
+        const apiBase = document.querySelector('meta[name="api-base-url"]')?.content.trim().replace(/\/+$/, '') || '';
+        const apiPath = path.replace(/^\/+/, '');
+        const apiUrl = apiBase ? `${apiBase}/${apiPath}` : new URL(apiPath, document.baseURI).href;
+        const response = await fetch(apiUrl, { ...options, headers });
         const data = await response.json().catch(() => ({}));
-        if (!response.ok) throw new Error(data.error || `Sunucu hatası (${response.status})`);
+        if (!response.ok) {
+          if (response.status === 404) throw new Error('E-posta API sunucusu bağlı değil. GitHub Pages için ayrı backend yayımla ve api-base-url ayarla.');
+          throw new Error(data.error || `Sunucu hatası (${response.status})`);
+        }
         return data;
       }
       function adminMessage(message, isError = false) {

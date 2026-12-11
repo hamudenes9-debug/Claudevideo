@@ -34,7 +34,13 @@ python server.py
 
 Ardından `http://localhost:8080` adresini aç, üstteki e-posta simgesine dokun ve `ADMIN_TOKEN` değerini gir. Yönetici anahtarı tarayıcıda yalnızca sekme belleğinde tutulur.
 
-## İnternette yayınlama
+## GitHub Pages ile statik arayüz
+
+`main` dalındaki Pages workflow'u yalnızca `index.html` dosyasını GitHub Pages'e dağıtır. Site adresi: `https://hamudenes9-debug.github.io/Claudevideo/`. Pages HTML/CSS/JavaScript barındırır; Python backend çalıştırmadığı için Gmail gönderimi ve otomatik takip tek başına Pages üzerinde çalışmaz.
+
+E-posta özelliklerini açmak için aşağıdaki Python backend'ini ayrıca bir web host'a dağıt. Sonra `index.html` içindeki `<meta name="api-base-url" content="">` değerini API sunucusunun HTTPS adresine ayarla. Backend ortam değişkeninde `CORS_ORIGINS=https://hamudenes9-debug.github.io` kullan. API tokenı yine yönetim panelinde girilir; SMTP şifresi yalnızca backend secret'larında kalır.
+
+## Python backend'ini internette yayınlama
 
 Bir Python web servisi oluştur, `requirements.txt` kurulsun ve şu komutla başlasın:
 
