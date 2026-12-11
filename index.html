@@ -1,0 +1,669 @@
+<!doctype html>
+<html lang="tr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#090909">
+  <meta name="description" content="Siyah-beyaz, mobil uyumlu Mini Sohbet YZ arayüzü.">
+  <title>Mini Sohbet YZ</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      --bg: #090909;
+      --surface: #111;
+      --surface-2: #171717;
+      --surface-3: #202020;
+      --line: #2a2a2a;
+      --text: #f7f7f7;
+      --muted: #a2a2a2;
+      --subtle: #737373;
+      --white: #fff;
+      --black: #090909;
+      --radius: 22px;
+      font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    }
+    *, *::before, *::after { box-sizing: border-box; }
+    html, body { width: 100%; min-height: 100%; margin: 0; }
+    body {
+      min-height: 100svh;
+      background: var(--bg);
+      color: var(--text);
+      display: flex;
+      justify-content: center;
+      overflow: hidden;
+    }
+    button, textarea { font: inherit; }
+    button { color: inherit; }
+    .app {
+      width: min(100%, 760px);
+      height: 100dvh;
+      min-height: 100svh;
+      display: flex;
+      flex-direction: column;
+      background: var(--bg);
+      border-inline: 1px solid #171717;
+      position: relative;
+    }
+    .topbar {
+      min-height: 74px;
+      padding: max(12px, env(safe-area-inset-top)) 18px 12px;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      border-bottom: 1px solid var(--line);
+      background: rgba(9, 9, 9, .94);
+      z-index: 2;
+    }
+    .brand-mark {
+      width: 42px; height: 42px; flex: 0 0 42px;
+      display: grid; place-items: center;
+      color: var(--black); background: var(--white);
+      border-radius: 15px; font-size: 14px; font-weight: 850; letter-spacing: -.06em;
+    }
+    .brand-copy { min-width: 0; }
+    .brand-copy h1 { margin: 0; font-size: 15px; line-height: 1.3; letter-spacing: -.025em; }
+    .brand-copy p { margin: 3px 0 0; color: var(--muted); font-size: 11px; }
+    .top-actions { margin-left: auto; display: flex; gap: 7px; }
+    .icon-button {
+      width: 40px; height: 40px; display: grid; place-items: center;
+      border: 1px solid transparent; border-radius: 13px;
+      background: transparent; color: #d5d5d5; cursor: pointer;
+      transition: background .16s ease, border-color .16s ease, transform .16s ease;
+    }
+    .icon-button:hover, .icon-button:focus-visible { background: var(--surface-2); border-color: var(--line); outline: none; }
+    .icon-button:active { transform: scale(.96); }
+    .icon-button svg { width: 19px; height: 19px; }
+    .chat {
+      flex: 1; min-height: 0; overflow: auto;
+      padding: 26px 20px 30px;
+      display: flex; flex-direction: column; gap: 18px;
+      scrollbar-color: #3a3a3a transparent;
+      scrollbar-width: thin;
+      overscroll-behavior: contain;
+    }
+    .intro { max-width: 500px; margin: auto auto 16px; text-align: center; padding: 12px 12px 4px; }
+    .intro-mark {
+      width: 58px; height: 58px; margin: 0 auto 18px; display: grid; place-items: center;
+      border: 1px solid #393939; border-radius: 21px; background: linear-gradient(145deg, #222, #101010);
+      color: #fff; font-size: 20px; font-weight: 800; letter-spacing: -.08em;
+    }
+    .intro h2 { margin: 0; font-size: clamp(23px, 5vw, 30px); letter-spacing: -.055em; line-height: 1.16; }
+    .intro p { max-width: 380px; margin: 10px auto 0; color: var(--muted); font-size: 14px; line-height: 1.65; }
+    .suggestions { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin-top: 21px; }
+    .suggestion {
+      padding: 9px 12px; border: 1px solid #333; border-radius: 999px;
+      background: #111; color: #dedede; font-size: 12px; cursor: pointer;
+      transition: background .16s ease, border-color .16s ease;
+    }
+    .suggestion:hover, .suggestion:focus-visible { background: #202020; border-color: #555; outline: none; }
+    .message-row { display: flex; gap: 9px; align-items: flex-end; animation: appear .2s ease both; }
+    .message-row.user-row { justify-content: flex-end; }
+    .message-row > div:not(.avatar) { width: fit-content; max-width: calc(100% - 36px); }
+    .message-row.user-row > div { max-width: 84%; }
+    .avatar {
+      flex: 0 0 27px; width: 27px; height: 27px; display: grid; place-items: center;
+      border: 1px solid #353535; border-radius: 10px; background: #171717;
+      color: white; font-size: 9px; font-weight: 800; letter-spacing: -.05em;
+    }
+    .bubble {
+      width: fit-content; max-width: 100%; padding: 12px 15px;
+      border: 1px solid #292929; border-radius: 18px 18px 18px 5px;
+      background: #151515; color: #eee; font-size: 14px; line-height: 1.62;
+      white-space: pre-wrap; overflow-wrap: anywhere;
+    }
+    .user-row .bubble { border-color: #f2f2f2; border-radius: 18px 18px 5px 18px; background: var(--white); color: #111; }
+    .time { margin-top: 5px; color: var(--subtle); font-size: 10px; }
+    .user-row .time { text-align: right; }
+    .typing .bubble { min-width: 60px; padding: 15px; }
+    .dots { display: flex; gap: 4px; align-items: center; }
+    .dots i { width: 5px; height: 5px; display: block; border-radius: 50%; background: #aaa; animation: blink 1s infinite ease-in-out; }
+    .dots i:nth-child(2) { animation-delay: .15s; } .dots i:nth-child(3) { animation-delay: .3s; }
+    .composer-area {
+      flex: 0 0 auto;
+      padding: 12px 16px max(14px, env(safe-area-inset-bottom));
+      border-top: 1px solid var(--line); background: #0b0b0b;
+    }
+    .composer {
+      display: flex; align-items: flex-end; gap: 9px; padding: 8px;
+      border: 1px solid #363636; border-radius: 19px; background: #141414;
+      transition: border-color .15s ease, box-shadow .15s ease;
+    }
+    .composer:focus-within { border-color: #777; box-shadow: 0 0 0 3px #ffffff0b; }
+    #message-input {
+      min-height: 42px; max-height: 150px; flex: 1; min-width: 0; resize: none;
+      padding: 11px 8px; border: 0; outline: 0; background: transparent;
+      color: var(--text); font-size: 14px; line-height: 1.45;
+    }
+    #message-input::placeholder { color: #828282; }
+    .send-button {
+      width: 42px; height: 42px; flex: 0 0 42px; display: grid; place-items: center;
+      border: 0; border-radius: 14px; background: var(--white); color: #111; cursor: pointer;
+      transition: background .16s ease, transform .16s ease, opacity .16s ease;
+    }
+    .send-button:hover { background: #ddd; }
+    .send-button:active { transform: scale(.95); }
+    .send-button:disabled { opacity: .42; cursor: not-allowed; }
+    .send-button svg { width: 19px; height: 19px; }
+    .composer-meta {
+      display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: start; gap: 8px;
+      padding: 8px 3px 0; color: var(--subtle); font-size: 10px; line-height: 1.45;
+    }
+    .word-count { white-space: nowrap; text-align: right; }
+    .word-count.near-limit { color: #f0f0f0; }
+    .notice { text-align: center; margin: 8px 2px 0; color: #777; font-size: 10px; line-height: 1.45; }
+    .admin-overlay[hidden] { display: none; }
+    .admin-overlay {
+      position: fixed; inset: 0; z-index: 10; display: grid; place-items: center;
+      padding: 16px; background: #000c; backdrop-filter: blur(5px);
+    }
+    .admin-panel {
+      width: min(100%, 560px); max-height: min(92dvh, 900px); overflow-y: auto;
+      border: 1px solid #3a3a3a; border-radius: 22px; background: #101010;
+      box-shadow: 0 24px 80px #000c; padding: 20px;
+    }
+    .admin-heading { display: flex; align-items: flex-start; gap: 12px; margin-bottom: 16px; }
+    .admin-heading h2 { margin: 0; font-size: 19px; letter-spacing: -.03em; }
+    .admin-heading p { margin: 5px 0 0; color: var(--muted); font-size: 12px; line-height: 1.5; }
+    .admin-heading .icon-button { margin-left: auto; flex: 0 0 40px; }
+    .admin-section { border-top: 1px solid var(--line); padding: 16px 0; }
+    .admin-section h3 { margin: 0 0 9px; font-size: 14px; }
+    .admin-note { margin: 8px 0 0; color: var(--muted); font-size: 11px; line-height: 1.55; }
+    .admin-form { display: flex; gap: 8px; align-items: center; }
+    .admin-input, .admin-textarea {
+      min-width: 0; flex: 1; border: 1px solid #383838; border-radius: 12px;
+      background: #090909; color: var(--text); padding: 11px 12px; font: inherit; font-size: 13px;
+    }
+    .admin-textarea { width: 100%; min-height: 74px; resize: vertical; margin-top: 8px; }
+    .admin-input:focus, .admin-textarea:focus { outline: 2px solid #777; outline-offset: 1px; }
+    .admin-button {
+      min-height: 40px; padding: 0 13px; border: 1px solid #eee; border-radius: 12px;
+      background: #f5f5f5; color: #111; font-size: 12px; font-weight: 700; cursor: pointer;
+    }
+    .admin-button.secondary { border-color: #3a3a3a; background: #1a1a1a; color: #eee; }
+    .admin-button:disabled { opacity: .5; cursor: wait; }
+    .admin-status { padding: 10px 12px; border: 1px solid #353535; border-radius: 12px; color: #d5d5d5; font-size: 12px; line-height: 1.5; }
+    .admin-status.error { border-color: #784040; color: #ffc1c1; }
+    .admin-status.good { border-color: #45604a; color: #d4f4da; }
+    .admin-list { display: flex; flex-direction: column; gap: 7px; margin-top: 11px; }
+    .admin-list-item { display: flex; align-items: center; gap: 8px; padding: 9px 10px; border: 1px solid #292929; border-radius: 11px; font-size: 12px; }
+    .admin-list-item .item-copy { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+    .admin-list-item small { display: block; margin-top: 3px; color: var(--muted); font-size: 10px; }
+    .admin-list-item button { border: 1px solid #414141; border-radius: 9px; background: #171717; color: #eee; padding: 6px 8px; font-size: 11px; cursor: pointer; }
+    .admin-locked { display: grid; gap: 9px; }
+    .admin-locked[hidden], .admin-console[hidden] { display: none; }
+    .toast {
+      position: absolute; left: 50%; bottom: calc(108px + env(safe-area-inset-bottom));
+      transform: translate(-50%, 8px); padding: 10px 14px; border: 1px solid #383838;
+      border-radius: 12px; background: #202020; color: white; font-size: 12px;
+      opacity: 0; pointer-events: none; transition: .2s ease; white-space: nowrap; z-index: 5;
+    }
+    .toast.show { opacity: 1; transform: translate(-50%, 0); }
+    @keyframes blink { 0%, 60%, 100% { opacity: .3; transform: translateY(0); } 30% { opacity: 1; transform: translateY(-3px); } }
+    @keyframes appear { from { opacity: 0; transform: translateY(5px); } to { opacity: 1; transform: translateY(0); } }
+    @media (min-width: 761px) {
+      body { padding: 18px 0; background: #050505; }
+      .app { height: calc(100svh - 36px); border: 1px solid #292929; border-radius: 25px; overflow: hidden; box-shadow: 0 25px 100px #000; }
+      .topbar { padding-inline: 22px; }
+      .chat { padding-inline: 28px; }
+      .composer-area { padding-inline: 24px; }
+    }
+    @media (max-width: 420px) {
+      .topbar { min-height: 67px; padding-inline: 10px; gap: 9px; }
+      .brand-mark { width: 38px; height: 38px; flex-basis: 38px; border-radius: 14px; }
+      .brand-copy h1 { font-size: 13px; }
+      .brand-copy p { max-width: 138px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+      .top-actions { gap: 1px; }
+      .icon-button { width: 33px; height: 36px; }
+      .icon-button svg { width: 17px; height: 17px; }
+      .chat { padding: 20px 13px 24px; gap: 15px; }
+      .bubble { font-size: 13px; }
+      .composer-area { padding-inline: 11px; }
+      .admin-overlay { padding: 0; align-items: end; }
+      .admin-panel { width: 100%; max-height: 94dvh; border-radius: 22px 22px 0 0; padding: 18px 14px max(18px, env(safe-area-inset-bottom)); }
+      .admin-form { align-items: stretch; }
+      .admin-button { padding-inline: 10px; }
+    }
+    @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation-duration: .01ms !important; transition-duration: .01ms !important; } }
+  </style>
+</head>
+<body>
+  <main class="app" aria-label="Mini Sohbet YZ">
+    <header class="topbar">
+      <div class="brand-mark" aria-hidden="true">YZ</div>
+      <div class="brand-copy"><h1>Mini Sohbet YZ</h1><p>Türkçe sohbet · E-posta ve site takibi</p></div>
+      <div class="top-actions">
+        <button class="icon-button" id="new-chat" type="button" aria-label="Yeni sohbet" title="Yeni sohbet">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
+        </button>
+        <button class="icon-button" id="clear-chat" type="button" aria-label="Sohbeti temizle" title="Sohbeti temizle">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M10 11v6m4-6v6M5 7l1 13h12l1-13M9 7V4h6v3"/></svg>
+        </button>
+        <button class="icon-button" id="email-admin-open" type="button" aria-label="E-posta ve site takibi" title="E-posta ve site takibi">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6h16v12H4zM4 7l8 6 8-6"/><path d="M18 3v4M16 5h4"/></svg>
+        </button>
+      </div>
+    </header>
+
+    <section class="chat" id="chat" aria-live="polite" aria-label="Sohbet mesajları">
+      <div class="intro" id="intro">
+        <div class="intro-mark" aria-hidden="true">YZ</div>
+        <h2>Selam, sohbete başlayalım.</h2>
+        <p>Bir şey sorabilir, aklındaki konuyu anlatabilir ya da aşağıdaki önerilerden birini seçebilirsin.</p>
+        <div class="suggestions" aria-label="Sohbet önerileri">
+          <button type="button" class="suggestion">Bana kısa bir şaka yap</button>
+          <button type="button" class="suggestion">Bir bilmece sor</button>
+          <button type="button" class="suggestion">Kodlamaya nereden başlamalıyım?</button>
+        </div>
+      </div>
+    </section>
+
+    <div class="composer-area">
+      <form class="composer" id="chat-form">
+        <textarea id="message-input" rows="1" placeholder="Mesajını yaz..." aria-label="Mesajını yaz" maxlength="200000" required></textarea>
+        <button class="send-button" id="send-button" type="submit" aria-label="Mesajı gönder" title="Gönder">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 19V5m-7 7 7-7 7 7"/></svg>
+        </button>
+      </form>
+      <div class="composer-meta"><span>Enter ile gönder · Shift + Enter ile yeni satır</span><span class="word-count" id="word-count">0 / 15.000 kelime</span></div>
+      <p class="notice">Mini Sohbet YZ hazır yanıtlarla çalışır; önemli bilgileri ayrıca doğrula.</p>
+    </div>
+    <div class="admin-overlay" id="admin-overlay" hidden>
+      <section class="admin-panel" role="dialog" aria-modal="true" aria-labelledby="admin-title">
+        <div class="admin-heading">
+          <div><h2 id="admin-title">E-posta ve site takibi</h2><p>Üye listesini yönet, web sayfalarını izle ve duyuru gönder.</p></div>
+          <button class="icon-button" id="email-admin-close" type="button" aria-label="Yönetimi kapat">✕</button>
+        </div>
+        <div class="admin-locked" id="admin-locked">
+          <div class="admin-status">Yönetici anahtarını sunucuda tanımla ve burada gir. Anahtar sadece bu sekmede bellekte tutulur.</div>
+          <form class="admin-form" id="admin-login-form">
+            <input class="admin-input" id="admin-token" type="password" autocomplete="current-password" placeholder="Yönetici anahtarı" aria-label="Yönetici anahtarı" required>
+            <button class="admin-button" type="submit">Bağlan</button>
+          </form>
+          <p class="admin-note">Gmail SMTP uygulama şifresini bu sayfaya yazma. Sunucunun gizli ortam değişkenlerine ekle: <code>GMAIL_USER</code>, <code>GMAIL_APP_PASSWORD</code>, <code>APP_PUBLIC_URL</code> ve <code>ADMIN_TOKEN</code>.</p>
+        </div>
+        <div class="admin-console" id="admin-console" hidden>
+          <div class="admin-status" id="server-status">Sunucu durumu yükleniyor…</div>
+          <section class="admin-section">
+            <h3>E-posta üyeleri</h3>
+            <form class="admin-form" id="member-form">
+              <input class="admin-input" id="member-email" type="email" autocomplete="email" placeholder="uye@example.com" aria-label="Üye e-posta adresi" required>
+              <button class="admin-button" type="submit">Üye ekle</button>
+            </form>
+            <p class="admin-note">Yalnızca bildirim almayı kabul etmiş kişileri ekle. Her e-postada abonelikten çıkış bağlantısı bulunur.</p>
+            <div class="admin-list" id="member-list"></div>
+          </section>
+          <section class="admin-section">
+            <h3>Otomatik site takibi</h3>
+            <form class="admin-form" id="watch-form">
+              <input class="admin-input" id="watch-url" type="url" placeholder="https://hotstudio.itch.io" aria-label="Takip edilecek web adresi" required>
+              <button class="admin-button" type="submit">Takibe al</button>
+            </form>
+            <p class="admin-note">Sayfalar 15 dakikada bir kontrol edilir. İlk kontrol başlangıç durumunu kaydeder; sonraki metin değişikliklerinde üyelere e-posta gider.</p>
+            <div class="admin-list" id="watch-list"></div>
+          </section>
+          <section class="admin-section">
+            <h3>Şimdi duyuru gönder</h3>
+            <form id="announce-form">
+              <input class="admin-input" id="announce-url" type="url" placeholder="https://hotstudio.itch.io" aria-label="Duyuru bağlantısı" required>
+              <textarea class="admin-textarea" id="announce-message" maxlength="2000" placeholder="Duyuru mesajı (isteğe bağlı)" aria-label="Duyuru mesajı"></textarea>
+              <button class="admin-button" type="submit" style="margin-top:8px;width:100%">Üyelere e-posta gönder</button>
+            </form>
+          </section>
+          <button class="admin-button secondary" id="admin-logout" type="button">Oturumu kapat</button>
+        </div>
+      </section>
+    </div>
+    <div class="toast" id="toast" role="status" aria-live="polite"></div>
+  </main>
+
+  <script>
+    (() => {
+      'use strict';
+      const chat = document.getElementById('chat');
+      const form = document.getElementById('chat-form');
+      const input = document.getElementById('message-input');
+      const countLabel = document.getElementById('word-count');
+      const sendButton = document.getElementById('send-button');
+      const intro = document.getElementById('intro');
+      const toast = document.getElementById('toast');
+      const MAX_WORDS = 15000;
+      const STORAGE_KEY = 'mini-sohbet-yz-history-v2';
+      let toastTimer;
+      let replying = false;
+
+      const answerBank = {
+        'merhaba': ['Merhaba! Hoş geldin 😊 Nasılsın?', 'Selam! Bugün nasıl gidiyor?', 'Merhabalar! Ne konuşalım?'],
+        'selam': ['Selam! Neler yapıyorsun?', 'Hey, buradayım. Günün nasıl geçiyor?', 'Selam! Aklında hangi konu var?'],
+        'nasılsın': ['İyiyim, teşekkür ederim! Sen nasılsın?', 'Buradayım ve sohbete hazırım. Senin keyfin nasıl?'],
+        'naber': ['İyidir, senden naber?', 'Buralar sakin 😊 Sende ne var ne yok?'],
+        'adın ne': ["Ben Mini Sohbet YZ'yim. Bu sayfada çalışan küçük bir sohbet botuyum."],
+        'sen kimsin': ['Ben bu HTML dosyasının içinde çalışan, hazır kurallarla yanıt veren bir sohbet botuyum.'],
+        'ne yapıyorsun': ['Seninle sohbet ediyorum! Sen bugün neler yapıyorsun?'],
+        'okul': ['Okul bugün nasıldı? En sevdiğin ders hangisi?', 'Bugün yeni bir şey öğrendin mi?'],
+        'ders': ['Hangi ders üzerinde çalışıyorsun? Konuyu yaz, birlikte düşünelim.', 'Ödevini küçük adımlara bölmek işini kolaylaştırabilir. Hangi dersten?'],
+        'matematik': ['Matematik sorunu yaz, adım adım çözmeye çalışalım.', 'Hangi konu: işlemler, kesirler, geometri ya da başka bir şey mi?'],
+        'ingilizce': ['İngilizce kelime veya cümle pratiği yapabiliriz. Hangi konuda çalışıyorsun?', 'Bir cümle yaz, dilbilgisi ve anlamı üzerine birlikte bakalım.'],
+        'oyun': ['En sevdiğin oyun hangisi? Hikâye mi, keşif mi, rekabet mi seversin?', 'Mobil oyun mu yoksa bilgisayar oyunu mu daha çok ilgini çekiyor?'],
+        'roblox': ["Roblox'ta en çok hangi deneyimi veya oyunu oynuyorsun?"],
+        'minecraft': ["Minecraft'ta hayatta kalma mı, yaratıcı mod mu? En son ne inşa ettin?"],
+        'yazılım': ['Yazılım geliştirirken küçük bir proje seçip deneyerek ilerlemek çok işe yarar. HTML, CSS veya JavaScript mi ilgini çekiyor?', 'Aklındaki proje ne? Birlikte ilk adımlarını planlayabiliriz.'],
+        'html': ['HTML web sayfasının yapısını kurar; CSS görünümünü, JavaScript ise etkileşimini sağlar. Bu mini sohbet de bu üçüyle hazırlanabilir.'],
+        'javascript': ['JavaScript, web sayfasına etkileşim ekler. Buradaki mesaj gönderme ve cevap seçme davranışları da JavaScript ile çalışıyor.'],
+        'css': ['CSS; renkleri, boşlukları, yazı tiplerini ve farklı ekranlara uyumu düzenler. Bu arayüzde siyah-beyaz bir tema kullanılıyor.'],
+        'yapay zeka': ['Yapay zekâ farklı görevlerde yardımcı olabilir. Bu sayfadaki mini bot ise çevrimdışı çalışır ve eşleşen hazır kurallardan yanıt seçer; büyük bir dil modeli değildir.'],
+        'robot': ['Robotlar sensörler ve yazılımlarla çevrelerini algılayıp görev yapabilir. En çok hangi tür robotlar ilgini çekiyor?'],
+        'teknoloji': ['Teknoloji hızla değişiyor. Son zamanlarda ilgini çeken bir cihaz veya fikir oldu mu?'],
+        'müzik': ['Ne tür müzik dinlemeyi seversin? Sakin parçalar mı, enerjik şarkılar mı?'],
+        'film': ['En sevdiğin film hangisi? Bilim kurgu, komedi, macera ya da başka bir tür mü?'],
+        'dizi': ['Şu sıralar izlediğin bir dizi var mı? Hangi türleri seversin?'],
+        'kitap': ['Ne tür kitapları seversin? Son zamanlarda aklında kalan bir kitap oldu mu?'],
+        'spor': ['Hangi sporları takip ediyor veya yapıyorsun?'],
+        'futbol': ['Futbol sohbeti! Tuttuğun takım veya izlemeyi sevdiğin bir lig var mı?'],
+        'basketbol': ['Basketbol güzel bir oyun. Oynamayı mı izlemeyi mi daha çok seviyorsun?'],
+        'yemek': ['En sevdiğin yemek ne? Evde yapmayı mı, dışarıda yemeyi mi tercih edersin?'],
+        'pizza': ['Pizza sevenler kulübüne hoş geldin 😄 En sevdiğin malzeme hangisi?'],
+        'hava': ['Canlı hava durumuna erişemiyorum. Senin bulunduğun yerde hava nasıl?'],
+        'bugün': ['Bugün nasıl geçiyor? Günün en güzel kısmı neydi?'],
+        'yarın': ['Yarın için planın var mı? İstersen yapılacakları birlikte sıralayabiliriz.'],
+        'sıkıldım': ['Biraz sohbet edelim! İstersen bilmece sorayım, kelime oyunu oynayalım ya da bir hikâye uyduralım. Hangisi olsun?'],
+        'üzgünüm': ['Üzgün hissetmene üzüldüm. İstersen ne olduğunu anlat; seni yargılamadan dinlemeye çalışırım. Yakınında güvendiğin biri varsa onunla konuşmak da iyi gelebilir.'],
+        'mutluyum': ['Harika! 😊 Sevincinin özel bir sebebi var mı?'],
+        'kızgınım': ['Canını sıkan bir şey olmuş gibi. İstersen anlatabilirsin; birlikte biraz sakin şekilde düşünebiliriz.'],
+        'korkuyorum': ['Böyle hissetmek zor olabilir. Şu an güvende olduğundan emin ol ve gerekirse güvendiğin bir yetişkine ya da yakınına haber ver.'],
+        'teşekkür': ['Rica ederim! 😊 Başka ne konuşalım?'],
+        'sağ ol': ['Ne demek! Yardımcı olabildiysem sevindim.'],
+        'özür': ['Sorun değil, devam edebiliriz.'],
+        'görüşürüz': ['Görüşürüz! Kendine iyi bak 👋'],
+        'bay bay': ['Bay bay! Yine sohbet ederiz 👋'],
+        'iyi geceler': ['İyi geceler, güzelce dinlen 🌙'],
+        'günaydın': ['Günaydın! Umarım güzel ve sakin bir gün olur ☀️'],
+        'şaka': ['Bir bilgisayar neden doktora gitmiş? Çünkü virüsü varmış! 😄', 'Programcı neden denize girmemiş? Çok fazla bug varmış! 😄'],
+        'komik': ['Bir bilgisayar neden doktora gitmiş? Çünkü virüsü varmış! 😄'],
+        'bilmece': ['Bilmece: Dili var konuşmaz, yatağı var uyumaz. Nedir? Tahminini yaz bakalım!'],
+        'yardım': ['Elbette! Ne konuda yardım istersin? Konuyu biraz anlatırsan elimden geldiğince yardımcı olurum.'],
+        'arkadaş': ['Arkadaşlıkta güven, dürüstlük ve karşılıklı saygı önemlidir. Sen iyi bir arkadaşın hangi özelliğini en çok önemsersin?'],
+        'hayal': ['Hayalindeki bir şeyi gerçekleştirebilseydin, neyi seçerdin?'],
+        'gelecek': ['Gelecekte neler yapmak istersin? Büyük hedefleri küçük adımlara bölmek iyi bir başlangıç olabilir.'],
+        'telefon': ['Telefonunda en çok hangi uygulamayı kullanıyorsun?'],
+        'bilgisayar': ['Bilgisayarda oyun mu oynuyorsun, içerik mi üretiyorsun, yoksa kod mu yazıyorsun?'],
+        'motivasyon': ['Küçük ilerlemeler de ilerlemedir. Bugün atabileceğin en kolay adım ne olabilir? 💪'],
+        'beni seviyor musun': ['Ben duyguları insanlar gibi yaşamam; ama sana saygılı, nazik ve yardımcı olmaya çalışırım.'],
+        'bilmiyorum': ['Sorun değil. Birkaç seçenek düşünerek birlikte keşfedebiliriz. Aklındaki konu ne?']
+      };
+
+      const topicReplies = {
+        'aile': 'Aile herkes için farklı bir anlam taşıyabilir. Bugün anlatmak istediğin bir şey var mı?',
+        'tatil': 'Tatil için dinlenmek mi, yeni yerler keşfetmek mi daha cazip geliyor?',
+        'çizim': 'Çizim yapmak güzel bir ifade biçimi. En çok ne çizmeyi seviyorsun?',
+        'voleybol': 'Voleybol takım çalışması isteyen keyifli bir spor. Oynamayı mı izlemeyi mi seversin?',
+        'kahve': 'Kahve çeşitleri epey fazla. Sıcak mı soğuk mu tercih edersin?',
+        'çay': 'Çay sohbetin klasik eşlikçisi 😊 Açık mı demli mi seversin?',
+        'uzay': 'Uzay çok merak uyandırıcı. Gezegenler mi, yıldızlar mı, yoksa uzay yolculukları mı ilgini çekiyor?',
+        'kitap': 'Ne tür kitaplardan hoşlanırsın? İstersen sevdiğin türü anlat.',
+        'fen': 'Fen dersinde hangi konuyu işliyorsunuz? Merak ettiğin kısmı yazabilirsin.',
+        'tarih': 'Tarihte hangi dönem ya da olay ilgini çekiyor?',
+        'coğrafya': 'Coğrafya için hangi konuyu çalışıyorsun: ülkeler, iklimler, haritalar ya da başka bir şey mi?',
+        'ödev': 'Ödevin hangi dersten? Soruyu veya yönergeyi paylaş, önce ne istendiğini birlikte anlayalım.'
+      };
+
+      function normalize(value) {
+        return value.toLocaleLowerCase('tr-TR')
+          .replace(/[’']/g, '')
+          .replace(/[^\p{L}\p{N}\s+\-*/().,]/gu, ' ')
+          .replace(/\s+/g, ' ').trim();
+      }
+      function wordCount(value) {
+        const words = value.trim().match(/[\p{L}\p{N}]+(?:['’][\p{L}\p{N}]+)*/gu);
+        return words ? words.length : 0;
+      }
+      function updateCount() {
+        const count = wordCount(input.value);
+        countLabel.textContent = `${count.toLocaleString('tr-TR')} / 15.000 kelime`;
+        countLabel.classList.toggle('near-limit', count >= MAX_WORDS - 100);
+        sendButton.disabled = count > MAX_WORDS || !input.value.trim() || replying;
+      }
+      function timeNow() {
+        return new Intl.DateTimeFormat('tr-TR', { hour: '2-digit', minute: '2-digit' }).format(new Date());
+      }
+      function addMessage(text, who, save = true) {
+        if (intro && intro.isConnected) intro.remove();
+        const row = document.createElement('div');
+        row.className = `message-row ${who === 'user' ? 'user-row' : 'bot-row'}`;
+        if (who !== 'user') {
+          const avatar = document.createElement('div');
+          avatar.className = 'avatar'; avatar.textContent = 'YZ'; avatar.setAttribute('aria-hidden', 'true');
+          row.appendChild(avatar);
+        }
+        const group = document.createElement('div');
+        group.style.minWidth = '0';
+        const bubble = document.createElement('div');
+        bubble.className = 'bubble'; bubble.textContent = text;
+        const time = document.createElement('div'); time.className = 'time'; time.textContent = timeNow();
+        group.append(bubble, time); row.appendChild(group); chat.appendChild(row);
+        chat.scrollTop = chat.scrollHeight;
+        if (save) persist();
+      }
+      function persist() {
+        const messages = [...chat.querySelectorAll('.message-row')].map(row => ({
+          who: row.classList.contains('user-row') ? 'user' : 'bot',
+          text: row.querySelector('.bubble')?.textContent || ''
+        }));
+        try { localStorage.setItem(STORAGE_KEY, JSON.stringify(messages.slice(-100))); } catch (_) { /* Depolama kapalıysa sohbet yine çalışır. */ }
+      }
+      function restore() {
+        try {
+          const messages = JSON.parse(localStorage.getItem(STORAGE_KEY) || '[]');
+          if (!Array.isArray(messages) || !messages.length) return;
+          intro?.remove();
+          messages.slice(-100).forEach(item => {
+            if (item && (item.who === 'user' || item.who === 'bot') && typeof item.text === 'string') addMessage(item.text, item.who, false);
+          });
+        } catch (_) { /* Bozuk/erişilemeyen kayıt yok sayılır. */ }
+      }
+      function showToast(message) {
+        toast.textContent = message; toast.classList.add('show');
+        clearTimeout(toastTimer); toastTimer = setTimeout(() => toast.classList.remove('show'), 2200);
+      }
+      const adminOverlay = document.getElementById('admin-overlay');
+      const adminLocked = document.getElementById('admin-locked');
+      const adminConsole = document.getElementById('admin-console');
+      const adminStatus = document.getElementById('server-status');
+      let adminToken = '';
+
+      async function adminApi(path, options = {}) {
+        const headers = { 'Content-Type': 'application/json', ...(adminToken ? { Authorization: `Bearer ${adminToken}` } : {}), ...(options.headers || {}) };
+        const response = await fetch(path, { ...options, headers });
+        const data = await response.json().catch(() => ({}));
+        if (!response.ok) throw new Error(data.error || `Sunucu hatası (${response.status})`);
+        return data;
+      }
+      function adminMessage(message, isError = false) {
+        adminStatus.textContent = message;
+        adminStatus.classList.toggle('error', isError);
+        adminStatus.classList.toggle('good', !isError);
+      }
+      async function refreshAdmin() {
+        const [status, memberData, watchData] = await Promise.all([
+          adminApi('/api/status'), adminApi('/api/members'), adminApi('/api/watches')
+        ]);
+        adminLocked.hidden = true; adminConsole.hidden = false;
+        adminMessage(`Sunucu bağlı · ${status.member_count} üye · ${status.watch_count} takip adresi · ${Math.round(status.poll_seconds / 60)} dakikada bir kontrol`, !status.smtp_configured);
+        if (!status.smtp_configured) adminMessage('Yönetim bağlı; Gmail SMTP hazır değil. Sunucudaki gizli ortam değişkenlerini kontrol et.', true);
+        renderMembers(memberData.members); renderWatches(watchData.watches);
+      }
+      function renderMembers(members) {
+        const list = document.getElementById('member-list'); list.replaceChildren();
+        if (!members.length) { const empty = document.createElement('div'); empty.className = 'admin-note'; empty.textContent = 'Henüz üye eklenmedi.'; list.appendChild(empty); return; }
+        for (const member of members) {
+          const row = document.createElement('div'); row.className = 'admin-list-item';
+          const copy = document.createElement('span'); copy.className = 'item-copy'; copy.textContent = member.email;
+          const remove = document.createElement('button'); remove.type = 'button'; remove.textContent = 'Kaldır';
+          remove.addEventListener('click', async () => {
+            if (!window.confirm(`${member.email} adresini listeden kaldırayım mı?`)) return;
+            try { await adminApi(`/api/members/${member.id}`, { method: 'DELETE' }); await refreshAdmin(); }
+            catch (error) { adminMessage(error.message, true); }
+          });
+          row.append(copy, remove); list.appendChild(row);
+        }
+      }
+      function renderWatches(watches) {
+        const list = document.getElementById('watch-list'); list.replaceChildren();
+        if (!watches.length) { const empty = document.createElement('div'); empty.className = 'admin-note'; empty.textContent = 'Henüz takip edilen site yok.'; list.appendChild(empty); return; }
+        for (const watch of watches) {
+          const row = document.createElement('div'); row.className = 'admin-list-item';
+          const copy = document.createElement('span'); copy.className = 'item-copy'; copy.textContent = watch.url;
+          const details = document.createElement('small'); details.textContent = watch.last_error ? `Hata: ${watch.last_error}` : watch.checked_at ? `Son kontrol: ${new Date(watch.checked_at).toLocaleString('tr-TR')}` : 'İlk kontrol bekleniyor';
+          copy.appendChild(details);
+          const remove = document.createElement('button'); remove.type = 'button'; remove.textContent = 'Kaldır';
+          remove.addEventListener('click', async () => {
+            if (!window.confirm(`${watch.url} takibini kaldırayım mı?`)) return;
+            try { await adminApi(`/api/watches/${watch.id}`, { method: 'DELETE' }); await refreshAdmin(); }
+            catch (error) { adminMessage(error.message, true); }
+          });
+          row.append(copy, remove); list.appendChild(row);
+        }
+      }
+      function openAdmin() { adminOverlay.hidden = false; document.getElementById('admin-token').focus(); }
+      function closeAdmin() { adminOverlay.hidden = true; }
+      function commandUrl(text) {
+        const match = text.match(/(?:https?:\/\/)?(?:[a-z0-9](?:[a-z0-9-]*[a-z0-9])?\.)+[a-z]{2,}(?:\/[^\s]*)?/i);
+        return match ? match[0].replace(/[),.!?]+$/g, '') : null;
+      }
+      async function handleEmailCommand(text) {
+        const url = commandUrl(text);
+        if (!url || !/(güncelle|takip|izle|duyuru)/i.test(text)) return null;
+        if (!adminToken) {
+          openAdmin();
+          return 'E-posta yönetimini önce anahtarla açmalısın. Üstteki e-posta simgesine dokunup yönetici anahtarını gir.';
+        }
+        const wantsWatch = /\\b(takibe al|takip et|izle)\\b/i.test(text);
+        const wantsBroadcast = /güncellemesini bildir|güncellemeyi bildir|üyelere bildir|duyuru gönder/i.test(text);
+        try {
+          if (wantsWatch) {
+            const result = await adminApi('/api/watches', { method: 'POST', body: JSON.stringify({ url }) });
+            return `${result.url} otomatik takibe alındı. İlk kontrol başlangıç durumunu kaydeder; değişiklik bulununca üyelere e-posta gönderilir.`;
+          }
+          if (wantsBroadcast) {
+            const status = await adminApi('/api/status');
+            if (!window.confirm(`${url} duyurusu ${status.member_count} üyeye e-posta olarak gönderilsin mi?`)) return 'Duyuru gönderilmedi.';
+            const result = await adminApi('/api/announce', { method: 'POST', body: JSON.stringify({ url, message: '' }) });
+            return `Duyuru gönderildi. ${result.sent} üyeye e-posta ulaştırıldı.`;
+          }
+        } catch (error) { return `E-posta işlemi tamamlanamadı: ${error.message}`; }
+        return null;
+      }
+      function clearConversation() {
+        chat.innerHTML = '';
+        const freshIntro = document.createElement('div');
+        freshIntro.className = 'intro'; freshIntro.innerHTML = '<div class="intro-mark" aria-hidden="true">YZ</div><h2>Selam, sohbete başlayalım.</h2><p>Bir şey sorabilir, aklındaki konuyu anlatabilir ya da mesajını aşağıya yazabilirsin.</p>';
+        chat.appendChild(freshIntro);
+        try { localStorage.removeItem(STORAGE_KEY); } catch (_) { /* Depolama isteğe bağlıdır. */ }
+        showToast('Sohbet temizlendi'); input.focus();
+      }
+      function typingIndicator() {
+        const row = document.createElement('div'); row.className = 'message-row bot-row typing'; row.id = 'typing-indicator';
+        const avatar = document.createElement('div'); avatar.className = 'avatar'; avatar.textContent = 'YZ'; avatar.setAttribute('aria-hidden', 'true');
+        const bubble = document.createElement('div'); bubble.className = 'bubble'; bubble.setAttribute('aria-label', 'Yanıt yazılıyor');
+        bubble.innerHTML = '<span class="dots" aria-hidden="true"><i></i><i></i><i></i></span>';
+        row.append(avatar, bubble); chat.appendChild(row); chat.scrollTop = chat.scrollHeight;
+      }
+      function replyTo(value) {
+        const text = normalize(value);
+        if (!text) return 'Bir mesaj yaz bakalım 😊';
+        const arithmetic = text.match(/(-?\d+(?:[.,]\d+)?)\s*(\+|\-|\*|\/|artı|eksi|çarpı|bölü)\s*(-?\d+(?:[.,]\d+)?)/);
+        if (arithmetic) {
+          const a = Number(arithmetic[1].replace(',', '.'));
+          const b = Number(arithmetic[3].replace(',', '.'));
+          const op = arithmetic[2];
+          let result;
+          if (op === '+' || op === 'artı') result = a + b;
+          else if (op === '-' || op === 'eksi') result = a - b;
+          else if (op === '*' || op === 'çarpı') result = a * b;
+          else result = b === 0 ? null : a / b;
+          return result === null ? 'Sıfıra bölme yapılamaz.' : `Sonuç: ${Number(result.toPrecision(10))}`;
+        }
+        if (/\b(saat kaç|şu an saat|bugünün tarihi|tarih kaç)\b/.test(text)) return 'Canlı saat veya tarih bilgisine erişemiyorum; cihazındaki saate bakabilirsin.';
+        const keys = Object.keys(answerBank).sort((a, b) => b.length - a.length);
+        for (const key of keys) {
+          if (text === key || text.includes(key)) {
+            const options = answerBank[key];
+            return options[Math.floor(Math.random() * options.length)];
+          }
+        }
+        for (const [topic, answer] of Object.entries(topicReplies)) {
+          if (text.includes(topic)) return answer;
+        }
+        if (/\b(adım|ismim)\s+/.test(text)) return 'Tanıştığımıza sevindim! Sana nasıl hitap edeyim?';
+        if (/\b(kaç yaşındasın|yaşın kaç)\b/.test(text)) return 'Ben bir yazılımım; insanlar gibi yaşım yok 😊';
+        if (/\b(ev(et)?|aynen)\b/.test(text)) return 'Peki 😊 Biraz daha anlatmak ister misin?';
+        if (/\b(hayır|yok)\b/.test(text)) return 'Tamam, sorun değil. Başka bir konuya geçebiliriz.';
+        return 'Bunu hazır yanıtlarım arasında bulamadım 😅 Biraz daha açık sorar mısın? Ben çevrimdışı çalışan basit bir sohbet botuyum.';
+      }
+      function sendMessage(value) {
+        const trimmed = value.trim();
+        if (!trimmed || replying) return;
+        const count = wordCount(trimmed);
+        if (count > MAX_WORDS) { showToast('Mesaj en fazla 15.000 kelime olabilir.'); updateCount(); return; }
+        addMessage(trimmed, 'user'); input.value = ''; input.style.height = 'auto';
+        replying = true; updateCount(); typingIndicator();
+        window.setTimeout(async () => {
+          document.getElementById('typing-indicator')?.remove();
+          const commandReply = await handleEmailCommand(trimmed);
+          addMessage(commandReply ?? replyTo(trimmed), 'bot'); replying = false; updateCount(); input.focus();
+        }, 450);
+      }
+
+      form.addEventListener('submit', event => { event.preventDefault(); sendMessage(input.value); });
+      input.addEventListener('input', () => {
+        input.style.height = 'auto'; input.style.height = `${Math.min(input.scrollHeight, 150)}px`;
+        updateCount();
+      });
+      input.addEventListener('keydown', event => {
+        if (event.key === 'Enter' && !event.shiftKey) { event.preventDefault(); if (!sendButton.disabled) sendMessage(input.value); }
+      });
+      document.getElementById('new-chat').addEventListener('click', clearConversation);
+      document.getElementById('clear-chat').addEventListener('click', clearConversation);
+      document.getElementById('email-admin-open').addEventListener('click', openAdmin);
+      document.getElementById('email-admin-close').addEventListener('click', closeAdmin);
+      adminOverlay.addEventListener('click', event => { if (event.target === adminOverlay) closeAdmin(); });
+      document.addEventListener('keydown', event => { if (event.key === 'Escape' && !adminOverlay.hidden) closeAdmin(); });
+      document.getElementById('admin-login-form').addEventListener('submit', async event => {
+        event.preventDefault();
+        adminToken = document.getElementById('admin-token').value.trim();
+        const notice = adminLocked.querySelector('.admin-status');
+        notice.textContent = 'Sunucuya bağlanılıyor…'; notice.classList.remove('error', 'good');
+        try { await refreshAdmin(); }
+        catch (error) {
+          adminToken = ''; notice.textContent = error.message; notice.classList.add('error');
+        }
+      });
+      document.getElementById('admin-logout').addEventListener('click', () => {
+        adminToken = ''; document.getElementById('admin-token').value = '';
+        adminConsole.hidden = true; adminLocked.hidden = false;
+        const notice = adminLocked.querySelector('.admin-status'); notice.textContent = 'Oturum kapatıldı. Yönetici anahtarını girerek yeniden bağlan.'; notice.classList.remove('error', 'good');
+      });
+      document.getElementById('member-form').addEventListener('submit', async event => {
+        event.preventDefault(); const emailInput = document.getElementById('member-email');
+        try { await adminApi('/api/members', { method: 'POST', body: JSON.stringify({ email: emailInput.value }) }); emailInput.value = ''; await refreshAdmin(); }
+        catch (error) { adminMessage(error.message, true); }
+      });
+      document.getElementById('watch-form').addEventListener('submit', async event => {
+        event.preventDefault(); const urlInput = document.getElementById('watch-url');
+        try { const result = await adminApi('/api/watches', { method: 'POST', body: JSON.stringify({ url: urlInput.value }) }); urlInput.value = ''; adminMessage(result.message); await refreshAdmin(); }
+        catch (error) { adminMessage(error.message, true); }
+      });
+      document.getElementById('announce-form').addEventListener('submit', async event => {
+        event.preventDefault(); const url = document.getElementById('announce-url').value.trim();
+        const message = document.getElementById('announce-message').value.trim();
+        if (!window.confirm(`Bu duyuru kayıtlı üyelere e-posta olarak gönderilsin mi?\\n\\n${url}`)) return;
+        try {
+          const result = await adminApi('/api/announce', { method: 'POST', body: JSON.stringify({ url, message }) });
+          adminMessage(`Duyuru ${result.sent} üyeye gönderildi.`); document.getElementById('announce-message').value = '';
+        } catch (error) { adminMessage(error.message, true); }
+      });
+      document.querySelectorAll('.suggestion').forEach(button => button.addEventListener('click', () => sendMessage(button.textContent)));
+      restore(); updateCount();
+    })();
+  </script>
+</body>
+</html>
