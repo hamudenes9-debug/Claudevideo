@@ -286,9 +286,10 @@
           </form>
           <form class="admin-form" id="admin-login-form">
             <input class="admin-input" id="admin-token" type="password" autocomplete="current-password" placeholder="Yönetici anahtarı" aria-label="Yönetici anahtarı" required>
-            <button class="admin-button" type="submit">Bağlan</button>
+            <button class="admin-button" type="submit">Backend'e bağlan</button>
           </form>
-          <p class="admin-note">Önce backend HTTPS adresini kaydet (Pages/Android için). GitHub Pages yalnızca arayüzü barındırır; e-posta ve takip için ayrı bir Python API sunucusu gerekir. Gmail SMTP uygulama şifresini bu sayfaya yazma. Sunucu secret'larına <code>GMAIL_USER</code>, <code>GMAIL_APP_PASSWORD</code>, <code>APP_PUBLIC_URL</code> ve <code>ADMIN_TOKEN</code> ekle.</p>
+          <button class="admin-button secondary" id="local-mode-start" type="button" style="width:100%;margin-top:8px">Hostsuz, bu cihazda kullan</button>
+          <p class="admin-note">Hostsuz modda kişiler yalnızca bu cihazda saklanır; duyuru Gmail/e-posta uygulamasında taslak açar, sen gönder tuşuna basarsın. Otomatik arka plan site takibi ve otomatik e-posta için backend gerekir. Gmail uygulama şifresini HTML'e/APK'ya yazma.</p>
         </div>
         <div class="admin-console" id="admin-console" hidden>
           <div class="admin-status" id="server-status">Sunucu durumu yükleniyor…</div>
@@ -484,6 +485,11 @@
       let adminToken = '';
       let cachedMembers = [];
       const API_BASE_STORAGE_KEY = 'mini-sohbet-yz-api-base';
+      const LOCAL_MODE_KEY = 'mini-sohbet-yz-local-mode';
+      const LOCAL_MEMBERS_KEY = 'mini-sohbet-yz-local-members';
+      const LOCAL_WATCHES_KEY = 'mini-sohbet-yz-local-watches';
+      let localMode = false;
+      try { localMode = localStorage.getItem(LOCAL_MODE_KEY) === 'true'; } catch (_) { /* Local mode can still be enabled for this session. */ }
       let apiBaseOverride = document.querySelector('meta[name="api-base-url"]')?.content.trim().replace(/\/+$/, '') || '';
       try { apiBaseOverride = localStorage.getItem(API_BASE_STORAGE_KEY) || apiBaseOverride; } catch (_) { /* Storage is optional. */ }
 
@@ -499,12 +505,51 @@
         }
         return data;
       }
+      function readLocalList(key) {
+        try {
+          const value = JSON.parse(localStorage.getItem(key) || '[]');
+          return Array.isArray(value) ? value : [];
+        } catch (_) { return []; }
+      }
+      function writeLocalList(key, value) {
+        try { localStorage.setItem(key, JSON.stringify(value)); return true; }
+        catch (_) { showToast('Cihaz depolaması kullanılamıyor.'); return false; }
+      }
+      function refreshLocalAdmin() {
+        cachedMembers = readLocalList(LOCAL_MEMBERS_KEY);
+        const watches = readLocalList(LOCAL_WATCHES_KEY);
+        adminLocked.hidden = true; adminConsole.hidden = false;
+        adminMessage(`Yerel mod · ${cachedMembers.length} kişi · ${watches.length} site listede · veriler sadece bu cihazda`, false);
+        updateGroupSelects(cachedMembers);
+        renderMembers(cachedMembers); renderWatches(watches);
+        document.querySelector('#admin-console .admin-section:nth-of-type(2) h3').textContent = 'Yerel site listesi';
+        document.querySelector('#admin-console .admin-section:nth-of-type(2) .admin-note').textContent = 'Hostsuz mod siteleri arka planda kontrol etmez. Siteyi listeye alabilir, güncelleme fark edince elle duyuru açabilirsin.';
+        document.querySelector('#admin-console #announce-form button[type="submit"]').textContent = 'E-posta taslağı aç';
+      }
+      function activateLocalMode() {
+        localMode = true; adminToken = '';
+        try { localStorage.setItem(LOCAL_MODE_KEY, 'true'); } catch (_) { /* Session mode remains active. */ }
+        refreshLocalAdmin();
+      }
+      function draftLocalEmail(url, message, groupName = '') {
+        const contacts = readLocalList(LOCAL_MEMBERS_KEY).filter(contact => !groupName || contact.group_name === groupName);
+        if (!contacts.length) return { error: groupName ? `“${groupName}” klasöründe kişi yok.` : 'Önce yerel moda kişi ekle.' };
+        if (contacts.length > 50) return { error: 'E-posta taslağına en fazla 50 alıcı eklenebilir; klasörü küçült.' };
+        const host = (() => { try { return new URL(url).hostname; } catch (_) { return url; } })();
+        const subject = `Site güncellemesi: ${host}`;
+        const body = `${message || 'Web sitesinde güncelleme var.'}\n\nAdres: ${url}\n\nBu ileti telefonundaki e-posta uygulamasında taslak olarak açıldı; göndermeden önce kontrol et.`;
+        const bcc = contacts.map(contact => contact.email).join(',');
+        const mailto = `mailto:?bcc=${encodeURIComponent(bcc)}&subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
+        window.location.href = mailto;
+        return { opened: true, count: contacts.length };
+      }
       function adminMessage(message, isError = false) {
         adminStatus.textContent = message;
         adminStatus.classList.toggle('error', isError);
         adminStatus.classList.toggle('good', !isError);
       }
       async function refreshAdmin() {
+        if (localMode) { refreshLocalAdmin(); return; }
         const [status, memberData, watchData] = await Promise.all([
           adminApi('/api/status'), adminApi('/api/members'), adminApi('/api/watches')
         ]);
@@ -514,6 +559,9 @@
         cachedMembers = memberData.members;
         updateGroupSelects(cachedMembers);
         renderMembers(cachedMembers); renderWatches(watchData.watches);
+        document.querySelector('#admin-console .admin-section:nth-of-type(2) h3').textContent = 'Otomatik site takibi';
+        document.querySelector('#admin-console .admin-section:nth-of-type(2) .admin-note').textContent = 'Sayfalar 15 dakikada bir kontrol edilir. İlk kontrol başlangıç durumunu kaydeder; sonraki metin değişikliklerinde üyelere e-posta gider.';
+        document.querySelector('#admin-console #announce-form button[type="submit"]').textContent = 'Üyelere e-posta gönder';
       }
       function updateGroupSelects(members) {
         const groups = [...new Set(members.map(member => member.group_name).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'tr'));
@@ -544,8 +592,11 @@
             const remove = document.createElement('button'); remove.type = 'button'; remove.textContent = 'Kaldır';
             remove.addEventListener('click', async () => {
               if (!window.confirm(`${member.name} (${member.email}) kişisini “${folder}” klasöründen kaldırılsın mı?`)) return;
-              try { await adminApi(`/api/members/${member.id}`, { method: 'DELETE' }); await refreshAdmin(); }
-              catch (error) { adminMessage(error.message, true); }
+            try {
+              if (localMode) writeLocalList(LOCAL_MEMBERS_KEY, readLocalList(LOCAL_MEMBERS_KEY).filter(item => item.id !== member.id));
+              else await adminApi(`/api/members/${member.id}`, { method: 'DELETE' });
+              await refreshAdmin();
+            } catch (error) { adminMessage(error.message, true); }
             });
             row.append(copy, remove); list.appendChild(row);
           }
@@ -557,19 +608,26 @@
         for (const watch of watches) {
           const row = document.createElement('div'); row.className = 'admin-list-item';
           const copy = document.createElement('span'); copy.className = 'item-copy'; copy.textContent = watch.url;
-          const status = watch.last_error ? `Hata: ${watch.last_error}` : watch.checked_at ? `Son kontrol: ${new Date(watch.checked_at).toLocaleString('tr-TR')}` : 'İlk kontrol bekleniyor';
+          const status = localMode ? 'Cihaz listesinde · otomatik kontrol kapalı' : watch.last_error ? `Hata: ${watch.last_error}` : watch.checked_at ? `Son kontrol: ${new Date(watch.checked_at).toLocaleString('tr-TR')}` : 'İlk kontrol bekleniyor';
           const details = document.createElement('small'); details.textContent = `${watch.group_name ? `Klasör: ${watch.group_name} · ` : 'Tüm klasörler · '}${status}`;
           copy.appendChild(details);
           const remove = document.createElement('button'); remove.type = 'button'; remove.textContent = 'Kaldır';
           remove.addEventListener('click', async () => {
             if (!window.confirm(`${watch.url} takibini kaldırayım mı?`)) return;
-            try { await adminApi(`/api/watches/${watch.id}`, { method: 'DELETE' }); await refreshAdmin(); }
-            catch (error) { adminMessage(error.message, true); }
+            try {
+              if (localMode) writeLocalList(LOCAL_WATCHES_KEY, readLocalList(LOCAL_WATCHES_KEY).filter(item => item.id !== watch.id));
+              else await adminApi(`/api/watches/${watch.id}`, { method: 'DELETE' });
+              await refreshAdmin();
+            } catch (error) { adminMessage(error.message, true); }
           });
           row.append(copy, remove); list.appendChild(row);
         }
       }
-      function openAdmin() { adminOverlay.hidden = false; document.getElementById('admin-token').focus(); }
+      function openAdmin() {
+        adminOverlay.hidden = false;
+        if (localMode) { refreshLocalAdmin(); document.getElementById('member-name').focus(); }
+        else document.getElementById('admin-token').focus();
+      }
       function closeAdmin() { adminOverlay.hidden = true; }
       function commandUrl(text) {
         const match = text.match(/(?:https?:\/\/)?(?:[a-z0-9](?:[a-z0-9-]*[a-z0-9])?\.)+[a-z]{2,}(?:\/[^\s]*)?/i);
@@ -580,26 +638,42 @@
         return match ? match[1].trim() : '';
       }
       async function handleEmailCommand(text) {
-        const url = commandUrl(text);
-        if (!url || !/(güncelle|takip|izle|duyuru)/i.test(text)) return null;
-        if (!adminToken) {
-          openAdmin();
-          return 'E-posta yönetimini önce anahtarla açmalısın. Üstteki e-posta simgesine dokunup yönetici anahtarını gir.';
-        }
+        const rawUrl = commandUrl(text);
+        if (!rawUrl || !/(güncelle|takip|izle|duyuru)/i.test(text)) return null;
+        const url = /^https?:\/\//i.test(rawUrl) ? rawUrl : `https://${rawUrl}`;
         const wantsWatch = /\b(takibe al|takip et|izle)\b/i.test(text);
         const wantsBroadcast = /güncellemesini bildir|güncellemeyi bildir|üyelere bildir|duyuru gönder/i.test(text);
         const groupName = commandGroup(text);
+        if (!localMode && !adminToken) {
+          openAdmin();
+          return 'Önce yönetim ekranından hostsuz modu seç ya da backend yönetici anahtarıyla bağlan.';
+        }
         try {
           if (wantsWatch) {
+            if (localMode) {
+              if (groupName && !cachedMembers.some(member => member.group_name === groupName)) return `“${groupName}” klasöründe kişi yok; önce kişiyi ekle.`;
+              const watches = readLocalList(LOCAL_WATCHES_KEY);
+              if (watches.some(watch => watch.url === url)) return 'Bu adres zaten cihazındaki takip listesinde.';
+              watches.push({ id: `${Date.now()}-${Math.random()}`, url, group_name: groupName, created_at: new Date().toISOString() });
+              if (!writeLocalList(LOCAL_WATCHES_KEY, watches)) return 'Cihaz listesine kaydedilemedi; depolama alanını kontrol et.';
+              refreshLocalAdmin();
+              return `${url} cihazındaki listeye eklendi. Hostsuz mod arka planda siteyi kontrol edemez; güncellemeyi fark edince “güncellemesini bildir” komutunu kullan.`;
+            }
             const result = await adminApi('/api/watches', { method: 'POST', body: JSON.stringify({ url, group_name: groupName }) });
             const target = groupName ? `“${groupName}” klasörüne` : 'tüm klasörlere';
             return `${result.url} otomatik takibe alındı. Değişiklik bulununca ${target} e-posta gönderilecek.`;
           }
           if (wantsBroadcast) {
-            const status = await adminApi('/api/status');
             const targetMembers = groupName ? cachedMembers.filter(member => member.group_name === groupName) : cachedMembers;
-            const target = groupName ? `“${groupName}” klasöründeki ${targetMembers.length} kişiye` : `${status.member_count} üyeye`;
-            if (!window.confirm(`${url} duyurusu ${target} e-posta olarak gönderilsin mi?`)) return 'Duyuru gönderilmedi.';
+            const count = localMode ? targetMembers.length : (await adminApi('/api/status')).member_count;
+            const target = groupName ? `“${groupName}” klasöründeki ${targetMembers.length} kişiye` : `${count} kişiye`;
+            const action = localMode ? 'e-posta taslağı olarak açılsın mı?' : 'e-posta olarak gönderilsin mi?';
+            if (!window.confirm(`${url} duyurusu ${target} için ${action}`)) return 'Duyuru açılmadı.';
+            if (localMode) {
+              const result = draftLocalEmail(url, '', groupName);
+              if (result.error) return result.error;
+              return `E-posta uygulamasında ${result.count} alıcılı BCC taslağı açıldı. Kontrol edip Gönder'e bas.`;
+            }
             const result = await adminApi('/api/announce', { method: 'POST', body: JSON.stringify({ url, message: '', group_name: groupName }) });
             return `Duyuru gönderildi. ${result.sent} kişiye e-posta ulaştırıldı.`;
           }
@@ -696,6 +770,7 @@
           showToast(apiBaseOverride ? 'API adresi kaydedildi' : 'Sayfanın varsayılan API adresi kullanılacak');
         } catch (error) { showToast(error.message || 'Geçerli bir API adresi gir.'); }
       });
+      document.getElementById('local-mode-start').addEventListener('click', activateLocalMode);
       document.getElementById('admin-login-form').addEventListener('submit', async event => {
         event.preventDefault();
         adminToken = document.getElementById('admin-token').value.trim();
@@ -707,25 +782,43 @@
         }
       });
       document.getElementById('admin-logout').addEventListener('click', () => {
-        adminToken = ''; document.getElementById('admin-token').value = '';
+        adminToken = ''; localMode = false; document.getElementById('admin-token').value = '';
+        try { localStorage.removeItem(LOCAL_MODE_KEY); } catch (_) { /* Optional. */ }
         adminConsole.hidden = true; adminLocked.hidden = false;
-        const notice = adminLocked.querySelector('.admin-status'); notice.textContent = 'Oturum kapatıldı. Yönetici anahtarını girerek yeniden bağlan.'; notice.classList.remove('error', 'good');
+        const notice = adminLocked.querySelector('.admin-status'); notice.textContent = 'Oturum kapatıldı. Backend anahtarıyla bağlanabilir veya hostsuz modu seçebilirsin.'; notice.classList.remove('error', 'good');
       });
       document.getElementById('member-form').addEventListener('submit', async event => {
         event.preventDefault();
         const nameInput = document.getElementById('member-name'); const emailInput = document.getElementById('member-email');
         const groupInput = document.getElementById('member-group');
         try {
-          await adminApi('/api/members', { method: 'POST', body: JSON.stringify({ name: nameInput.value, email: emailInput.value, group_name: groupInput.value }) });
-          nameInput.value = ''; emailInput.value = ''; if (!groupInput.value.trim()) groupInput.value = 'Genel';
+          const contact = { id: `${Date.now()}-${Math.random()}`, name: nameInput.value.trim(), email: emailInput.value.trim().toLowerCase(), group_name: groupInput.value.trim() || 'Genel' };
+          if (localMode) {
+            const members = readLocalList(LOCAL_MEMBERS_KEY);
+            if (members.some(member => member.email.toLowerCase() === contact.email)) throw new Error('Bu e-posta zaten kayıtlı.');
+            if (!writeLocalList(LOCAL_MEMBERS_KEY, [...members, contact])) return;
+          } else {
+            await adminApi('/api/members', { method: 'POST', body: JSON.stringify(contact) });
+          }
+          nameInput.value = ''; emailInput.value = ''; groupInput.value = contact.group_name;
           await refreshAdmin();
         } catch (error) { adminMessage(error.message, true); }
       });
       document.getElementById('watch-form').addEventListener('submit', async event => {
         event.preventDefault(); const urlInput = document.getElementById('watch-url');
         const groupName = document.getElementById('watch-group').value;
-        try { const result = await adminApi('/api/watches', { method: 'POST', body: JSON.stringify({ url: urlInput.value, group_name: groupName }) }); urlInput.value = ''; adminMessage(result.message); await refreshAdmin(); }
-        catch (error) { adminMessage(error.message, true); }
+        const url = /^https?:\/\//i.test(urlInput.value) ? urlInput.value.trim() : `https://${urlInput.value.trim()}`;
+        try {
+          if (localMode) {
+            if (groupName && !cachedMembers.some(member => member.group_name === groupName)) throw new Error('Bu klasörde kayıtlı kişi yok.');
+            const watches = readLocalList(LOCAL_WATCHES_KEY);
+            if (watches.some(watch => watch.url === url)) throw new Error('Bu adres listede zaten var.');
+            if (!writeLocalList(LOCAL_WATCHES_KEY, [...watches, { id: `${Date.now()}-${Math.random()}`, url, group_name: groupName, created_at: new Date().toISOString() }])) return;
+            urlInput.value = ''; adminMessage('Site cihazındaki listeye eklendi. Hostsuz modda otomatik kontrol yapılmaz.', true); await refreshAdmin(); return;
+          }
+          const result = await adminApi('/api/watches', { method: 'POST', body: JSON.stringify({ url, group_name: groupName }) });
+          urlInput.value = ''; adminMessage(result.message); await refreshAdmin();
+        } catch (error) { adminMessage(error.message, true); }
       });
       document.getElementById('announce-form').addEventListener('submit', async event => {
         event.preventDefault(); const url = document.getElementById('announce-url').value.trim();
@@ -733,8 +826,16 @@
         const groupName = document.getElementById('announce-group').value;
         const targets = groupName ? cachedMembers.filter(member => member.group_name === groupName).length : cachedMembers.length;
         const destination = groupName ? `“${groupName}” klasöründeki ${targets} kişiye` : `${targets} üyeye`;
-        if (!window.confirm(`Bu duyuru ${destination} e-posta olarak gönderilsin mi?\\n\\n${url}`)) return;
+        const actionText = localMode ? 'e-posta taslağı açılsın mı?' : 'e-posta olarak gönderilsin mi?';
+        if (!window.confirm(`Bu duyuru ${destination} için ${actionText}\n\n${url}`)) return;
         try {
+          if (localMode) {
+            const result = draftLocalEmail(url, message, groupName);
+            if (result.error) { adminMessage(result.error, true); return; }
+            adminMessage(`${result.count} alıcılı BCC taslağı açıldı. E-posta uygulamasında kontrol edip gönder.`, false);
+            document.getElementById('announce-message').value = '';
+            return;
+          }
           const result = await adminApi('/api/announce', { method: 'POST', body: JSON.stringify({ url, message, group_name: groupName }) });
           adminMessage(`Duyuru ${result.sent} kişiye gönderildi.`); document.getElementById('announce-message').value = '';
         } catch (error) { adminMessage(error.message, true); }

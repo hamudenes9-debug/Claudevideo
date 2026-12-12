@@ -1,13 +1,14 @@
 # Mini Sohbet YZ
 
-Mobil uyumlu siyah-beyaz sohbet arayüzü; üye e-posta listesi, elle duyuru ve web sayfası değişiklik takibiyle birlikte çalışır. Sohbet ekranını tek başına `index.html` olarak açabilirsin; e-posta/site takibi için bu repodaki backend'i de çalıştırmak gerekir.
+Mobil uyumlu siyah-beyaz sohbet arayüzü; cihazda saklanan kişi/klasör ve site listeleriyle veya backend destekli e-posta ve otomatik sayfa takibiyle kullanılabilir. Sohbet ekranını tek başına `index.html` olarak ya da APK'yı ayrı bir host olmadan açabilirsin; hostsuz modun sınırları aşağıdadır.
 
 ## Özellikler
 
 - Türkçe, mobil öncelikli sohbet arayüzü; sohbet geçmişi tarayıcıda saklanır.
 - Mesaj başına **15.000 kelime** sınırı.
 - Yönetim panelinde kişi adı, e-posta ve klasör/grup ile kişiler ekleme; klasörlere göre listeleme ve kaldırma.
-- Gmail SMTP ile kişiye özel selamlama içeren tekil e-postalar (alıcı adresleri birbirine gösterilmez).
+- Hostsuz modda kişiler, klasörler ve site listesi yalnızca bu cihazın tarayıcı depolamasında tutulur.
+- Gmail SMTP ile kişiye özel selamlama içeren tekil e-postalar (alıcı adresleri birbirine gösterilmez); hostsuz modda ise alıcılar BCC alanında olan, kullanıcının gözden geçirip elle gönderdiği taslak açılır.
 - Site takibini belirli bir klasöre veya tüm kişilere bağlama; sayfa değişikliğinde otomatik e-posta.
 - Panelden klasör seçerek duyuru gönderme; sohbette `hotstudio.itch.io güncellemesini bildir klasör: Arkadaşlar` komutuyla onaylı duyuru.
 - Her e-postada abonelikten çıkış bağlantısı.
@@ -38,9 +39,15 @@ Ardından `http://localhost:8080` adresini aç, üstteki e-posta simgesine dokun
 
 Kişi eklerken ad, e-posta ve klasör adını gir. Örneğin `Ayşe Yılmaz`, `ayse@example.com`, `Arkadaşlar`. İlk kişi eklendiğinde klasör oluşur; aynı klasör adını seçerek kişileri gruplandırabilirsin. Takip/duyuru ekranında belirli klasörü veya tüm klasörleri seçebilirsin. Sohbet komutları da desteklenir: `hotstudio.itch.io takibe al klasör: Arkadaşlar` ve `hotstudio.itch.io güncellemesini bildir klasör: Arkadaşlar`.
 
+## Hostsuz kullanım
+
+Üstteki e-posta simgesinden yönetim panelini açıp **Hostsuz, bu cihazda kullan** seç. Kişileri klasörlere ekleyebilir ve elle bakacağın siteleri yerel listeye kaydedebilirsin. Bu veriler sadece o cihazdaki uygulama/tarayıcı depolamasında kalır; cihazlar arasında eşitlenmez ve uygulama verileri temizlenirse kaybolabilir. Hostsuz mod siteleri arka planda kontrol etmez ve otomatik e-posta göndermez. Bir güncellemeyi elle fark ettiğinde panelden veya sohbette `hotstudio.itch.io güncellemesini bildir` komutuyla e-posta taslağı aç; alıcılar BCC'ye eklenir, e-posta uygulamasında içeriği kontrol edip Gönder'e basman gerekir. Gmail SMTP uygulama şifresini APK'ya veya HTML'e ekleme.
+
+Otomatik site takibi ve sunucudan e-posta gönderimi için aşağıdaki backend kurulumu gerekir.
+
 ## Android APK
 
-Uygulama Capacitor WebView kabuğuyla Android APK olarak paketlenir. APK'da sohbet ekranı yerel paketlenir; e-posta ve site takibi için yönetim panelinden HTTPS backend adresini girmen gerekir.
+Uygulama Capacitor WebView kabuğuyla Android APK olarak paketlenir. Hostsuz mod APK içinde çalışır. Otomatik site takibi ve backend üzerinden e-posta için yönetim panelinden HTTPS backend adresini girmen gerekir.
 
 - Otomatik APK: GitHub Actions → **Build Android APK** workflow'u. Başarılı çalışmada `mini-sohbet-yz-debug-apk` artifact'ini indir.
 - Yerel derleme için Node.js 22+, Java 21 ve Android SDK API 36 gerekir:
