@@ -64,9 +64,15 @@ jobs:
         if: failure() && steps.gradle.outcome == 'failure'
         run: |
           python - <<'PY'
+          import re
           from pathlib import Path
           log = Path('gradle-build.log').read_text(errors='replace') if Path('gradle-build.log').exists() else 'No Gradle log was captured.'
-          details = ' | '.join(log.splitlines()[-30:])[-4000:]
+          lines = log.splitlines()
+          hits = []
+          for index, line in enumerate(lines):
+              if re.search(r'What went wrong|Execution failed|Could not resolve|Could not find|not found|requires|Manifest merger failed|error:', line, re.I):
+                  hits.extend(lines[max(0, index - 1):min(len(lines), index + 5)])
+          details = ' | '.join(hits[-40:] or lines[-60:])[-8000:]
           details = details.replace('%', '%25')
           print(f'::error title=Gradle build failure details::{details}')
           PY
