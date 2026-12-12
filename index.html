@@ -289,7 +289,7 @@
             <button class="admin-button" type="submit">Backend'e bağlan</button>
           </form>
           <button class="admin-button secondary" id="local-mode-start" type="button" style="width:100%;margin-top:8px">Hostsuz, bu cihazda kullan</button>
-          <p class="admin-note">Hostsuz modda kişiler yalnızca bu cihazda saklanır; duyuru Gmail/e-posta uygulamasında taslak açar, sen gönder tuşuna basarsın. Duyuruları otomatik göndermek için backend gerekir. Gmail uygulama şifresini HTML'e/APK'ya yazma.</p>
+          <p class="admin-note">Hostsuz modda kişiler yalnızca bu cihazda saklanır; duyuru e-posta uygulamasında BCC taslağı açar. Gemini mail uzmanı ve otomatik duyuru için backend gerekir; Gemini ve Gmail anahtarlarını yalnızca backend secret’larında tut, HTML/APK’ya yazma.</p>
         </div>
         <div class="admin-console" id="admin-console" hidden>
           <div class="admin-status" id="server-status">Sunucu durumu yükleniyor…</div>
@@ -529,7 +529,7 @@
           adminApi('/api/status'), adminApi('/api/members')
         ]);
         adminLocked.hidden = true; adminConsole.hidden = false;
-        adminMessage(`Sunucu bağlı · ${status.member_count} üye · ${status.smtp_configured ? 'e-posta hazır' : 'SMTP ayarı eksik'}`, !status.smtp_configured);
+        adminMessage(`Sunucu bağlı · ${status.member_count} üye · Gemini ${status.gemini_configured ? 'hazır' : 'API anahtarı eksik'} · e-posta ${status.smtp_configured ? 'hazır' : 'SMTP ayarı eksik'}`, !status.smtp_configured || !status.gemini_configured);
         cachedMembers = memberData.members;
         renderMembers(cachedMembers);
       }
@@ -570,7 +570,7 @@
       }
       function closeAdmin() { adminOverlay.hidden = true; }
       async function handleEmailCommand(text) {
-        const match = text.match(/^\s*(?:yayınla|duyuru gönder)\s*[:\-]\s*([\s\S]+?)\s*$/iu);
+        const match = text.match(/^\s*(?:yayınla|duyuru gönder|üyelere\s+(?:mail|e-?posta)\s+gönder)\s*[:\-]\s*([\s\S]+?)\s*$/iu);
         if (!match) return null;
         const message = match[1].trim();
         if (!message) return 'Yayınlanacak duyuru metnini “Yayınla: ...” şeklinde yaz.';
@@ -594,6 +594,51 @@
           const result = await adminApi('/api/broadcast', { method: 'POST', body: JSON.stringify({ message }) });
           return `Duyuru e-postası gönderildi: ${result.sent} üyeye.`;
         } catch (error) { return `Duyuru gönderilemedi: ${error.message}`; }
+      }
+      function offlineMailAnswer(text) {
+        const query = normalize(text);
+        if (/\b(smtp)\b/.test(query)) return 'SMTP, e-posta göndermek için kullanılan aktarım protokolüdür. Gelen postayı okumaz; Gmail gibi hizmetlerde gönderim genellikle TLS ile 465 veya STARTTLS ile 587 portundan yapılır. Bu uygulamanın Gmail bilgileri sadece backend’de tutulur.';
+        if (/\b(imap)\b/.test(query)) return 'IMAP, e-postaları sunucuda tutup telefon ve bilgisayar gibi birden fazla cihazda eşitleyerek okumaya yarar. Mesaj klasörleri ve okundu bilgisi de senkronize edilir.';
+        if (/\b(pop3)\b/.test(query)) return 'POP3, postaları sunucudan bir cihaza indirmek için kullanılan eski bir alma protokolüdür. Cihazlar arası eşitleme için genellikle IMAP daha uygundur.';
+        if (/\b(bcc|gizli kopya)\b/.test(query)) return 'BCC (gizli kopya), alıcı adreslerini diğer alıcılardan saklar. Bu uygulama duyuruları zaten kişilere ayrı ayrı yollar; üyeler birbirlerinin adreslerini görmez.';
+        if (/\b(cc|bilgi kopyası)\b/.test(query)) return 'CC (bilgi kopyası) alanındaki adresler tüm alıcılara görünür. Adreslerin gizli kalması gerekiyorsa BCC kullan; toplu gönderimde izin ve gizlilik kurallarına uy.';
+        if (/spf|dkim|dmarc/.test(query)) return 'SPF, DKIM ve DMARC alan adı sahipliğini doğrulamaya ve sahte göndericiliği azaltmaya yarayan DNS tabanlı e-posta kontrolleridir. SPF hangi sunucuların gönderebileceğini, DKIM iletiyi imzalamayı, DMARC ise doğrulama başarısız olunca uygulanacak politikayı tanımlar.';
+        if (/oltalama|phishing|sahte e-?posta/.test(query)) return 'Şüpheli iletide gönderen adresini dikkatle kontrol et; beklenmeyen bağlantılara tıklama, ekleri açma ve şifre ya da doğrulama kodu paylaşma. Kurumun sitesine bağlantıdan değil, adresi kendin yazarak git.';
+        if (/spam|istenmeyen/.test(query)) return 'Spam, istenmeyen veya toplu iletilerdir. Şüpheli gönderene yanıt verme; güvenli olduğundan eminsen spam olarak işaretle veya abonelikten çık. Tanımadığın iletideki “abonelikten çık” bağlantısına tıklamak riskli olabilir.';
+        if (/uygulama şifresi|app password|gmail şifresi/.test(query)) return 'Gmail uygulama şifresi, iki adımlı doğrulama açık hesaplarda belirli uygulamalara verilen ayrı bir paroladır. Normal hesap şifreni kullanma; uygulama şifresini yalnızca güvenli backend secret alanına koy, HTML/APK’ya veya sohbete yazma.';
+        if (/ek dosya|dosya ek|attachment/.test(query)) return 'E-posta eki göndermeden önce doğru dosyayı seçtiğini ve alıcının bu dosyayı görmeye yetkili olduğunu kontrol et. Büyük dosyalar için güvenli bir paylaşım bağlantısı kullan; hassas veriyi şifrele.';
+        if (/imza|signature/.test(query)) return 'E-posta imzası, iletinin sonuna otomatik eklenen ad, görev ve iletişim bilgileridir. Kısa tut; kurum adına yazıyorsan onaylı unvan ve bağlantıları kullan.';
+        if (/yanıtla|tümünü yanıtla|reply all/.test(query)) return '“Tümünü yanıtla” iletideki herkese cevap verir. Yalnızca gönderenin bilmesi gereken bilgileri tüm alıcılara açmamak için önce Kime ve CC alanlarını kontrol et.';
+        if (/teslim edilmedi|geri döndü|bounce|mail gitmiyor/.test(query)) return 'İleti geri döndüyse hata kodunu oku: 5xx genellikle kalıcı adres/politika hatası, 4xx ise geçici sorundur. Adresi doğrula, gönderici alan adının SPF/DKIM/DMARC ayarlarını ve SMTP loglarını kontrol et.';
+        if (/konu satırı|subject/.test(query)) return 'Konu satırını kısa, özgül ve iletiyle uyumlu yaz. Yanıltıcı “Re:” kullanma; duyuruda alıcının ne olduğunu ilk bakışta anlamasını sağla.';
+        if (/unsubscribe|abonelikten çık/.test(query)) return 'Toplu e-postada kolay ve çalışan bir abonelikten çıkış seçeneği sun. Bu uygulama sunucudan gönderilen iletilere kişiye özel çıkış bağlantısı ekler.';
+        return null;
+      }
+      function isMailRelated(text) {
+        return /\b(mail|e-?posta|gmail|smtp|imap|pop3|bcc|cc|dmarc|dkim|spf|spam|phishing|oltalama|ek dosya|abonelikten çık|giden kutusu|gelen kutusu|mail taslağı)\b/i.test(normalize(text));
+      }
+      async function handleMailQuestion(text) {
+        const rows = [...chat.querySelectorAll('.message-row')].filter(row => row.id !== 'typing-indicator');
+        const priorRows = rows.slice(0, -1);
+        const hasMailContext = priorRows.slice(-6).some(row => isMailRelated(row.querySelector('.bubble')?.textContent || ''));
+        if (!isMailRelated(text) && !hasMailContext) return null;
+        if (!adminToken || localMode) {
+          if (!localMode) openAdmin();
+          const localAnswer = offlineMailAnswer(text);
+          if (localAnswer) return `${localAnswer}\n\nDaha kapsamlı Gemini yanıtı için yönetim panelinden backend’e bağlan.`;
+          return 'Mail konusunda Gemini ile yanıt ve taslak hazırlamak için yönetim panelinden Gemini API anahtarı tanımlı backend’e bağlan. Hostsuz modda yalnızca temel hazır bilgiler bulunur.';
+        }
+        try {
+          const history = priorRows.map(row => ({
+            role: row.classList.contains('user-row') ? 'user' : 'model',
+            text: row.querySelector('.bubble')?.textContent.trim() || ''
+          })).filter(item => isMailRelated(item.text)).slice(-6);
+          const result = await adminApi('/api/mail-help', { method: 'POST', body: JSON.stringify({ question: text, history }) });
+          return result.answer;
+        } catch (error) {
+          const localAnswer = offlineMailAnswer(text);
+          return localAnswer ? `${localAnswer}\n\nGemini bağlantı hatası: ${error.message}` : `Gemini yanıt veremedi: ${error.message}`;
+        }
       }
       function clearConversation() {
         chat.innerHTML = '';
@@ -651,8 +696,9 @@
         replying = true; updateCount(); typingIndicator();
         window.setTimeout(async () => {
           document.getElementById('typing-indicator')?.remove();
-          const commandReply = await handleEmailCommand(trimmed);
-          addMessage(commandReply ?? replyTo(trimmed), 'bot'); replying = false; updateCount(); input.focus();
+          let botReply = await handleEmailCommand(trimmed);
+          if (botReply === null) botReply = await handleMailQuestion(trimmed);
+          addMessage(botReply ?? replyTo(trimmed), 'bot'); replying = false; updateCount(); input.focus();
         }, 450);
       }
 

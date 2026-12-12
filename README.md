@@ -9,7 +9,8 @@ Mobil uyumlu siyah-beyaz sohbet arayüzü. Yönetim panelinden e-posta üyelerin
 - Yönetim panelinde kişi adı, e-posta ve klasör/grup ile üyeleri ekleme; klasörlere göre listeleme ve kaldırma.
 - Sohbette `Yayınla: Yeni içerik yayında! https://example.com` yaz; onaydan sonra backend her üyeye ayrı e-posta gönderir.
 - Hostsuz modda üyeler cihazda saklanır ve aynı komut, alıcıları BCC'ye koyan manuel e-posta taslağı açar.
-- Gmail SMTP ile kişiye özel selamlama; alıcı adresleri birbirine gösterilmez.
+- Gemini ile e-posta kullanımı, güvenlik ve sorun giderme sorularına yanıt; konu/gövde içeren mail taslağı hazırlama. Gemini gelen kutusuna erişmez ve tek başına e-posta göndermez.
+- Gmail SMTP ile kişiye özel selamlama; alıcı adresleri birbirine gösterilmez. Gönderim yalnızca ayrı `Yayınla:` komutu ve kullanıcı onayıyla yapılır.
 - Her e-postada abonelikten çıkış bağlantısı.
 
 ## Yerelde çalıştırma
@@ -78,6 +79,8 @@ Host panelinin **secret environment variables** bölümüne şunları ekle:
 - `ADMIN_TOKEN`: uzun ve rastgele bir yönetici anahtarı.
 - `GMAIL_USER`: Gmail gönderen adresi.
 - `GMAIL_APP_PASSWORD`: Google hesabında 2 adımlı doğrulamayı açtıktan sonra oluşturulan **uygulama şifresi**; normal Gmail şifreni kullanma.
+- `GEMINI_API_KEY`: Google AI Studio’dan alınan Gemini API anahtarı; yalnızca backend secret olarak ekle.
+- İsteğe bağlı `GEMINI_MODEL`: model adı; varsayılan `gemini-2.5-flash`.
 - `APP_PUBLIC_URL`: uygulamanın HTTPS adresi (ör. `https://uygulamam.example.com`); abonelikten çıkış bağlantıları için gereklidir.
 - `DATA_DIR`: kalıcı disk/volume yolu (ör. `/var/data`).
 - `CORS_ORIGINS`: izin verilen web origin'leri, virgülle ayrılmış; ör. `https://hamudenes9-debug.github.io,https://localhost`.
@@ -92,4 +95,4 @@ Sohbete `Yayınla: Yeni içerik yayında! https://example.com` yaz. Uygulama al�
 - Üye ve duyuru API'leri `Authorization: Bearer <ADMIN_TOKEN>` ile korunur.
 - Yayınlama yalnızca sohbet komutu ve açık onaydan sonra gerçekleşir; arka plan site e-postaları devre dışıdır.
 - SMTP ayarları olmadan e-posta gönderilmez. Gerçek gönderimi doğrulamak için kendi Gmail hesabında uygulama şifresi ayarlayıp yayımlanmış sunucudan test et.
-- Mini sohbet yanıtları kural tabanlıdır; gerçek bir büyük dil modeli değildir.
+- Genel sohbet yanıtları kural tabanlıdır; e-posta konularındaki uzman yardımı, backend’de API anahtarı varsa Gemini tarafından üretilir.

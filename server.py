@@ -1,7 +1,7 @@
-"""Small authenticated mail/website-watch backend for Mini Sohbet YZ.
+"""Authenticated Gemini mail assistant and member-announcement backend.
 
 Run with: gunicorn --workers 1 --threads 8 --bind 0.0.0.0:$PORT server:app
-Keep SMTP credentials and ADMIN_TOKEN in server environment variables only.
+Keep Gemini, SMTP credentials, and ADMIN_TOKEN in server environment variables only.
 """
 from __future__ import annotations
 
@@ -9,6 +9,7 @@ import hashlib
 import hmac
 import html
 import ipaddress
+import json
 import os
 import re
 import secrets
@@ -105,6 +106,10 @@ def admin_ready() -> bool:
 
 def smtp_ready() -> bool:
     return all(os.environ.get(key, "").strip() for key in ("GMAIL_USER", "GMAIL_APP_PASSWORD", "APP_PUBLIC_URL"))
+
+
+def gemini_ready() -> bool:
+    return bool(os.environ.get("GEMINI_API_KEY", "").strip())
 
 
 def require_admin():
@@ -355,7 +360,7 @@ def status():
         members = db.execute("SELECT COUNT(*) FROM members").fetchone()[0]
         watches = db.execute("SELECT COUNT(*) FROM watches").fetchone()[0]
         latest = db.execute("SELECT kind,url,sent_count,created_at FROM mail_log ORDER BY id DESC LIMIT 1").fetchone()
-    return jsonify(admin_configured=admin_ready(), smtp_configured=smtp_ready(), poll_seconds=POLL_SECONDS,
+    return jsonify(admin_configured=admin_ready(), smtp_configured=smtp_ready(), gemini_configured=gemini_ready(), poll_seconds=POLL_SECONDS,
                    member_count=members, watch_count=watches, latest=dict(latest) if latest else None)
 
 
@@ -473,6 +478,81 @@ def send_announcement():
         return jsonify(ok=True, sent=sent)
     except (ValueError, RuntimeError, smtplib.SMTPException, OSError) as exc:
         return jsonify(error=str(exc)[:350]), 400
+
+
+@app.post("/api/mail-help")
+def mail_help():
+    error = require_admin()
+    if error:
+        return error
+    data = request.get_json(silent=True) or {}
+    question = str(data.get("question", "")).strip()
+    if not question:
+        return jsonify(error="Mail sorununu yaz."), 400
+    if len(question) > 4000:
+        return jsonify(error="Soru en fazla 4000 karakter olabilir."), 400
+    api_key = os.environ.get("GEMINI_API_KEY", "").strip()
+    if not api_key:
+        return jsonify(error="Sunucuda GEMINI_API_KEY yapılandırılmamış."), 503
+    model = os.environ.get("GEMINI_MODEL", "gemini-2.5-flash").strip()
+    if not re.fullmatch(r"[A-Za-z0-9._-]{1,100}", model):
+        return jsonify(error="GEMINI_MODEL ayarı geçersiz."), 503
+    system_instruction = (
+        "Türkçe ve doğru yanıt veren e-posta uzmanı yardımcısısın. Gmail kullanımı, e-posta yazımı ve düzenleme, "
+        "SMTP/IMAP/POP3, spam, güvenlik, ekler ve teslim sorunlarında yardımcı ol. Gerektiğinde adım adım ve "
+        "anlaşılır açıkla. Mail yazma/düzenleme isteğinde konu ve gövde içeren kopyalanabilir taslak üret; "
+        "bilinmeyen alıcı, tarih veya bağlantı uydurma, yer tutucu kullan. Bu sisteme bağlı bir posta kutusuna "
+        "erişimin yoktur: gelen kutusunu okuduğunu, taslak kaydettiğini veya e-posta gönderdiğini asla iddia etme. "
+        "Üyelere duyuruyu yalnızca kullanıcı sohbetten açıkça 'Yayınla:' veya 'Üyelere mail gönder:' komutunu "
+        "verip onaylarsa sistem gönderir. Şifre, Gmail uygulama şifresi, API anahtarı veya yönetici tokenı isteme "
+        "ve asla paylaşma. Kısa, net ve dostça ol."
+    )
+    contents = []
+    history = data.get("history", [])
+    if isinstance(history, list):
+        remaining = 6000
+        for item in history[-8:]:
+            if not isinstance(item, dict) or item.get("role") not in ("user", "model"):
+                continue
+            text = str(item.get("text", "")).strip()[:1200]
+            text = text[:remaining]
+            if text:
+                contents.append({"role": item["role"], "parts": [{"text": text}]})
+                remaining -= len(text)
+            if remaining <= 0:
+                break
+    contents.append({"role": "user", "parts": [{"text": question}]})
+    payload = {
+        "systemInstruction": {"parts": [{"text": system_instruction}]},
+        "contents": contents,
+        "generationConfig": {"temperature": 0.35, "maxOutputTokens": 800},
+    }
+    url = f"https://generativelanguage.googleapis.com/v1beta/models/{urllib.parse.quote(model, safe='._-')}:generateContent"
+    req = urllib.request.Request(
+        url,
+        data=json.dumps(payload, ensure_ascii=False).encode("utf-8"),
+        headers={"Content-Type": "application/json", "x-goog-api-key": api_key},
+        method="POST",
+    )
+    try:
+        with urllib.request.urlopen(req, timeout=30) as response:
+            result = json.loads(response.read(1_000_000).decode("utf-8"))
+        candidates = result.get("candidates") or []
+        parts = candidates[0].get("content", {}).get("parts", []) if candidates else []
+        answer = "\n".join(part.get("text", "") for part in parts if isinstance(part, dict)).strip()
+        if not answer:
+            return jsonify(error="Gemini bu soruya metin yanıtı vermedi. Yeniden deneyebilirsin."), 502
+        return jsonify(ok=True, answer=answer)
+    except urllib.error.HTTPError as exc:
+        if exc.code == 429:
+            message = "Gemini kullanım sınırına ulaşıldı. Biraz bekleyip yeniden dene."
+        elif exc.code in (400, 403, 404):
+            message = "Gemini ayarı veya API anahtarı geçersiz. Backend secret ayarlarını kontrol et."
+        else:
+            message = f"Gemini servisi geçici olarak yanıt vermedi (HTTP {exc.code})."
+        return jsonify(error=message), 502
+    except (urllib.error.URLError, TimeoutError, OSError, ValueError, json.JSONDecodeError):
+        return jsonify(error="Gemini servisine bağlanılamadı. Birazdan yeniden dene."), 502
 
 
 @app.post("/api/broadcast")
