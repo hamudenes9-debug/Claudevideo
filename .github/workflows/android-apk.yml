@@ -1,0 +1,85 @@
+name: Build Android APK
+
+on:
+  push:
+    branches: [main, 'arena/**']
+    paths:
+      - index.html
+      - capacitor.config.json
+      - package.json
+      - package-lock.json
+      - scripts/**
+      - .github/workflows/android-apk.yml
+  pull_request:
+    branches: [main]
+    paths:
+      - index.html
+      - capacitor.config.json
+      - package.json
+      - package-lock.json
+      - scripts/**
+      - .github/workflows/android-apk.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v7
+      - name: Set up Java
+        uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '21'
+      - name: Set up Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+          cache: npm
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v4
+      - name: Install Android SDK platform and build tools
+        run: sdkmanager "platforms;android-36" "build-tools;36.0.0"
+      - name: Install Node dependencies
+        run: npm ci
+      - name: Prepare web app
+        run: npm run prepare:web
+      - name: Generate Android project
+        run: npx cap add android
+      - name: Set Android compile/target SDK versions
+        run: node scripts/prepare-android.js
+      - name: Sync Capacitor app
+        run: npx cap sync android
+      - name: Build installable debug APK
+        id: gradle
+        run: |
+          set -o pipefail
+          cd android
+          ./gradlew assembleDebug --stacktrace --console=plain 2>&1 | tee ../gradle-build.log
+      - name: Surface Gradle failure details
+        if: failure() && steps.gradle.outcome == 'failure'
+        run: |
+          python - <<'PY'
+          import re
+          from pathlib import Path
+          log = Path('gradle-build.log').read_text(errors='replace') if Path('gradle-build.log').exists() else 'No Gradle log was captured.'
+          lines = log.splitlines()
+          hits = []
+          for index, line in enumerate(lines):
+              if re.search(r'What went wrong|Execution failed|Could not resolve|Could not find|not found|requires|Manifest merger failed|error:', line, re.I):
+                  hits.extend(lines[max(0, index - 1):min(len(lines), index + 5)])
+          details = ' | '.join(hits[-40:] or lines[-60:])[-8000:]
+          details = details.replace('%', '%25')
+          print(f'::error title=Gradle build failure details::{details}')
+          PY
+      - name: Upload APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: mini-sohbet-yz-debug-apk
+          path: android/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
+          retention-days: 30

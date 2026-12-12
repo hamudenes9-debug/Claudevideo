@@ -6,10 +6,10 @@ Mobil uyumlu siyah-beyaz sohbet arayüzü; üye e-posta listesi, elle duyuru ve 
 
 - Türkçe, mobil öncelikli sohbet arayüzü; sohbet geçmişi tarayıcıda saklanır.
 - Mesaj başına **15.000 kelime** sınırı.
-- Yönetim panelinden e-posta üyesi ekleme/kaldırma.
-- Gmail SMTP ile üyelere tek tek e-posta gönderme (adresler birbirine gösterilmez).
-- Sayfaları 15 dakikada bir kontrol etme; metin değişikliği algılanınca otomatik e-posta.
-- Panelde elle duyuru veya sohbette `hotstudio.itch.io güncellemesini bildir` komutuyla onaylı toplu duyuru.
+- Yönetim panelinde kişi adı, e-posta ve klasör/grup ile kişiler ekleme; klasörlere göre listeleme ve kaldırma.
+- Gmail SMTP ile kişiye özel selamlama içeren tekil e-postalar (alıcı adresleri birbirine gösterilmez).
+- Site takibini belirli bir klasöre veya tüm kişilere bağlama; sayfa değişikliğinde otomatik e-posta.
+- Panelden klasör seçerek duyuru gönderme; sohbette `hotstudio.itch.io güncellemesini bildir klasör: Arkadaşlar` komutuyla onaylı duyuru.
 - Her e-postada abonelikten çıkış bağlantısı.
 
 ## Yerelde çalıştırma
@@ -34,11 +34,30 @@ python server.py
 
 Ardından `http://localhost:8080` adresini aç, üstteki e-posta simgesine dokun ve `ADMIN_TOKEN` değerini gir. Yönetici anahtarı tarayıcıda yalnızca sekme belleğinde tutulur.
 
+### Kişiler ve klasörler
+
+Kişi eklerken ad, e-posta ve klasör adını gir. Örneğin `Ayşe Yılmaz`, `ayse@example.com`, `Arkadaşlar`. İlk kişi eklendiğinde klasör oluşur; aynı klasör adını seçerek kişileri gruplandırabilirsin. Takip/duyuru ekranında belirli klasörü veya tüm klasörleri seçebilirsin. Sohbet komutları da desteklenir: `hotstudio.itch.io takibe al klasör: Arkadaşlar` ve `hotstudio.itch.io güncellemesini bildir klasör: Arkadaşlar`.
+
+## Android APK
+
+Uygulama Capacitor WebView kabuğuyla Android APK olarak paketlenir. APK'da sohbet ekranı yerel paketlenir; e-posta ve site takibi için yönetim panelinden HTTPS backend adresini girmen gerekir.
+
+- Otomatik APK: GitHub Actions → **Build Android APK** workflow'u. Başarılı çalışmada `mini-sohbet-yz-debug-apk` artifact'ini indir.
+- Yerel derleme için Node.js 22+, Java 21 ve Android SDK API 36 gerekir:
+
+```sh
+npm ci
+npx cap add android       # ilk kurulumda bir kez
+npm run android:debug
+```
+
+Çıktı: `android/app/build/outputs/apk/debug/app-debug.apk`. Bu debug imzalı, cihaza kurulabilir test APK'sıdır; Play Store dağıtımı için ayrıca kendi release imza anahtarın gerekir.
+
 ## GitHub Pages ile statik arayüz
 
 `main` dalındaki Pages workflow'u yalnızca `index.html` dosyasını GitHub Pages'e dağıtır. Site adresi: `https://hamudenes9-debug.github.io/Claudevideo/`. Pages HTML/CSS/JavaScript barındırır; Python backend çalıştırmadığı için Gmail gönderimi ve otomatik takip tek başına Pages üzerinde çalışmaz.
 
-E-posta özelliklerini açmak için aşağıdaki Python backend'ini ayrıca bir web host'a dağıt. Sonra `index.html` içindeki `<meta name="api-base-url" content="">` değerini API sunucusunun HTTPS adresine ayarla. Backend ortam değişkeninde `CORS_ORIGINS=https://hamudenes9-debug.github.io` kullan. API tokenı yine yönetim panelinde girilir; SMTP şifresi yalnızca backend secret'larında kalır.
+E-posta özelliklerini açmak için aşağıdaki Python backend'ini ayrıca bir web host'a dağıt. Sonra yönetim panelindeki API adresi alanına backend HTTPS adresini yaz (web sürümünde meta etiketiyle de sabitlenebilir). Backend ortam değişkeninde `CORS_ORIGINS=https://hamudenes9-debug.github.io,https://localhost` kullan. API tokenı yine yönetim panelinde girilir; SMTP şifresi yalnızca backend secret'larında kalır.
 
 ## Python backend'ini internette yayınlama
 
@@ -55,6 +74,7 @@ Host panelinin **secret environment variables** bölümüne şunları ekle:
 - `GMAIL_APP_PASSWORD`: Google hesabında 2 adımlı doğrulamayı açtıktan sonra oluşturulan **uygulama şifresi**; normal Gmail şifreni kullanma.
 - `APP_PUBLIC_URL`: uygulamanın HTTPS adresi (ör. `https://uygulamam.example.com`); abonelikten çıkış bağlantıları için gereklidir.
 - `DATA_DIR`: kalıcı disk/volume yolu (ör. `/var/data`).
+- `CORS_ORIGINS`: izin verilen web origin'leri, virgülle ayrılmış; ör. `https://hamudenes9-debug.github.io,https://localhost`.
 - İsteğe bağlı `POLL_INTERVAL_SECONDS`: kontrol sıklığı; en az 300 saniye, varsayılan 900 saniye.
 
 **Uygulama şifresini veya `ADMIN_TOKEN` değerini HTML/JavaScript'e, Git'e ya da sohbete koyma.** Gmail SMTP bağlantısı backend'den TLS üzerinden yapılır. Host'ta kalıcı disk bağla ve tek uygulama örneği/tek Gunicorn worker çalıştır; SQLite veritabanı ve zamanlanmış takip bu diskte saklanır.

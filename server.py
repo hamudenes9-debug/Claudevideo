@@ -10,6 +10,7 @@ import hmac
 import html
 import ipaddress
 import os
+import re
 import secrets
 import smtplib
 import socket
@@ -61,13 +62,16 @@ def init_db() -> None:
         db.executescript("""
             CREATE TABLE IF NOT EXISTS members (
                 id INTEGER PRIMARY KEY AUTOINCREMENT,
+                name TEXT NOT NULL DEFAULT '',
                 email TEXT NOT NULL COLLATE NOCASE UNIQUE,
+                group_name TEXT NOT NULL DEFAULT 'Genel',
                 unsubscribe_token TEXT NOT NULL UNIQUE,
                 created_at TEXT NOT NULL
             );
             CREATE TABLE IF NOT EXISTS watches (
                 id INTEGER PRIMARY KEY AUTOINCREMENT,
                 url TEXT NOT NULL UNIQUE,
+                group_name TEXT NOT NULL DEFAULT '',
                 fingerprint TEXT,
                 checked_at TEXT,
                 last_error TEXT,
@@ -81,6 +85,15 @@ def init_db() -> None:
                 created_at TEXT NOT NULL
             );
         """)
+        member_columns = {row["name"] for row in db.execute("PRAGMA table_info(members)").fetchall()}
+        if "name" not in member_columns:
+            db.execute("ALTER TABLE members ADD COLUMN name TEXT NOT NULL DEFAULT ''")
+        if "group_name" not in member_columns:
+            db.execute("ALTER TABLE members ADD COLUMN group_name TEXT NOT NULL DEFAULT 'Genel'")
+        db.execute("UPDATE members SET name=substr(email,1,instr(email,'@')-1) WHERE name='' OR name IS NULL")
+        watch_columns = {row["name"] for row in db.execute("PRAGMA table_info(watches)").fetchall()}
+        if "group_name" not in watch_columns:
+            db.execute("ALTER TABLE watches ADD COLUMN group_name TEXT NOT NULL DEFAULT ''")
 
 
 def now_iso() -> str:
@@ -220,15 +233,18 @@ def unsubscribe_url(token: str) -> str:
     return f"{base}/unsubscribe/{token}" if base else ""
 
 
-def send_to_members(subject: str, body: str) -> int:
+def send_to_members(subject: str, body: str, group_name: str | None = None) -> int:
     if not smtp_ready():
         raise RuntimeError("Gmail SMTP yapılandırılmamış. Sunucuya GMAIL_USER, GMAIL_APP_PASSWORD ve APP_PUBLIC_URL ekle.")
     user = os.environ["GMAIL_USER"].strip()
     password = os.environ["GMAIL_APP_PASSWORD"].replace(" ", "").strip()
     with db_connect() as db:
-        members = db.execute("SELECT id, email, unsubscribe_token FROM members ORDER BY id").fetchall()
+        if group_name:
+            members = db.execute("SELECT id,name,email,unsubscribe_token FROM members WHERE group_name=? ORDER BY id", (group_name,)).fetchall()
+        else:
+            members = db.execute("SELECT id,name,email,unsubscribe_token FROM members ORDER BY id").fetchall()
     if not members:
-        raise RuntimeError("Henüz e-posta üyesi eklenmemiş.")
+        raise RuntimeError(f"'{group_name}' klasöründe üye yok." if group_name else "Henüz e-posta üyesi eklenmemiş.")
     sent = 0
     failed = 0
     # Individual messages keep member addresses private from one another.
@@ -242,7 +258,8 @@ def send_to_members(subject: str, body: str) -> int:
             unsubscribe_link = unsubscribe_url(member["unsubscribe_token"])
             msg["List-Unsubscribe"] = f"<{unsubscribe_link}>"
             msg["List-Unsubscribe-Post"] = "List-Unsubscribe=One-Click"
-            msg.set_content(body + "\n\nE-posta bildirimlerini durdurmak için bu bağlantıyı aç:\n" + unsubscribe_link)
+            personalized = f"Merhaba {member['name'] or 'arkadaş'},\n\n{body}"
+            msg.set_content(personalized + "\n\nE-posta bildirimlerini durdurmak için bu bağlantıyı aç:\n" + unsubscribe_link)
             try:
                 refused = smtp.send_message(msg)
                 if refused:
@@ -258,11 +275,13 @@ def send_to_members(subject: str, body: str) -> int:
     return sent
 
 
-def announce(url: str, message: str, kind: str = "manual") -> int:
+def announce(url: str, message: str, kind: str = "manual", group_name: str | None = None) -> int:
     parsed = urllib.parse.urlsplit(url)
     title = f"Web sitesi güncellemesi: {parsed.hostname}"
     body = f"{message.strip()}\n\nİncelenecek adres: {url}" if message.strip() else f"Takip edilen web sayfasında değişiklik algılandı.\n\nAdres: {url}"
-    sent = send_to_members(title, body)
+    if group_name:
+        body += f"\n\nBildirim klasörü: {group_name}"
+    sent = send_to_members(title, body, group_name)
     with db_connect() as db:
         db.execute("INSERT INTO mail_log(kind,url,sent_count,created_at) VALUES(?,?,?,?)", (kind, url, sent, now_iso()))
     return sent
@@ -270,14 +289,14 @@ def announce(url: str, message: str, kind: str = "manual") -> int:
 
 def poll_watches_once() -> None:
     with db_connect() as db:
-        watches = db.execute("SELECT id,url,fingerprint FROM watches ORDER BY id").fetchall()
+        watches = db.execute("SELECT id,url,group_name,fingerprint FROM watches ORDER BY id").fetchall()
     for watch in watches:
         try:
             fingerprint = fetch_fingerprint(watch["url"])
             fingerprint_to_store = fingerprint
             if watch["fingerprint"] is not None and not hmac.compare_digest(watch["fingerprint"], fingerprint):
                 try:
-                    announce(watch["url"], "Otomatik takip sırasında sayfanın metin içeriğinde değişiklik algılandı.", "watch")
+                    announce(watch["url"], "Otomatik takip sırasında sayfanın metin içeriğinde değişiklik algılandı.", "watch", watch["group_name"] or None)
                     error = None
                 except Exception as exc:
                     # Keep the old fingerprint so the next poll retries a failed notification.
@@ -347,7 +366,7 @@ def list_members():
     if error:
         return error
     with db_connect() as db:
-        rows = db.execute("SELECT id,email,created_at FROM members ORDER BY id DESC").fetchall()
+        rows = db.execute("SELECT id,name,email,group_name,created_at FROM members ORDER BY group_name COLLATE NOCASE,name COLLATE NOCASE").fetchall()
     return jsonify(members=[dict(row) for row in rows])
 
 
@@ -357,15 +376,21 @@ def add_member():
     if error:
         return error
     data = request.get_json(silent=True) or {}
+    name = str(data.get("name", "")).strip()
     email = str(data.get("email", "")).strip().lower()
-    if len(email) > 254 or not __import__("re").fullmatch(r"[^\s@]+@[^\s@]+\.[^\s@]+", email):
+    group_name = str(data.get("group_name", "Genel")).strip() or "Genel"
+    if not name or len(name) > 100:
+        return jsonify(error="Kişinin adını gir (en fazla 100 karakter)."), 400
+    if len(email) > 254 or not re.fullmatch(r"[^\s@]+@[^\s@]+\.[^\s@]+", email):
         return jsonify(error="Geçerli bir e-posta adresi gir."), 400
+    if len(group_name) > 80:
+        return jsonify(error="Klasör adı en fazla 80 karakter olabilir."), 400
     try:
         with db_connect() as db:
             if db.execute("SELECT COUNT(*) FROM members").fetchone()[0] >= MAX_MEMBERS:
                 return jsonify(error=f"En fazla {MAX_MEMBERS} e-posta üyesi eklenebilir."), 400
-            db.execute("INSERT INTO members(email,unsubscribe_token,created_at) VALUES(?,?,?)",
-                       (email, secrets.token_urlsafe(32), now_iso()))
+            db.execute("INSERT INTO members(name,email,group_name,unsubscribe_token,created_at) VALUES(?,?,?,?,?)",
+                       (name, email, group_name, secrets.token_urlsafe(32), now_iso()))
     except sqlite3.IntegrityError:
         return jsonify(error="Bu e-posta zaten üye listesinde."), 409
     return jsonify(ok=True), 201
@@ -389,7 +414,7 @@ def list_watches():
     if error:
         return error
     with db_connect() as db:
-        rows = db.execute("SELECT id,url,checked_at,last_error,created_at FROM watches ORDER BY id DESC").fetchall()
+        rows = db.execute("SELECT id,url,group_name,checked_at,last_error,created_at FROM watches ORDER BY id DESC").fetchall()
     return jsonify(watches=[dict(row) for row in rows])
 
 
@@ -404,11 +429,18 @@ def add_watch():
         assert_public_destination(url)
     except ValueError as exc:
         return jsonify(error=str(exc)), 400
+    group_name = str(data.get("group_name", "")).strip()
+    if len(group_name) > 80:
+        return jsonify(error="Klasör adı en fazla 80 karakter olabilir."), 400
+    if group_name:
+        with db_connect() as db:
+            if not db.execute("SELECT 1 FROM members WHERE group_name=? LIMIT 1", (group_name,)).fetchone():
+                return jsonify(error="Bu klasörde kişi yok. Önce klasöre kişi ekle."), 400
     try:
         with db_connect() as db:
             if db.execute("SELECT COUNT(*) FROM watches").fetchone()[0] >= MAX_WATCHES:
                 return jsonify(error=f"En fazla {MAX_WATCHES} adres takip edilebilir."), 400
-            db.execute("INSERT INTO watches(url,created_at) VALUES(?,?)", (url, now_iso()))
+            db.execute("INSERT INTO watches(url,group_name,created_at) VALUES(?,?,?)", (url, group_name, now_iso()))
     except sqlite3.IntegrityError:
         return jsonify(error="Bu adres zaten takip ediliyor."), 409
     return jsonify(ok=True, url=url, message="Adres eklendi. İlk kontrol temel içerik durumunu kaydeder; bu sırada e-posta gönderilmez."), 201
@@ -435,7 +467,10 @@ def send_announcement():
     try:
         url = normalized_url(str(data.get("url", "")))
         message = str(data.get("message", ""))[:2000]
-        sent = announce(url, message)
+        group_name = str(data.get("group_name", "")).strip()
+        if len(group_name) > 80:
+            return jsonify(error="Klasör adı en fazla 80 karakter olabilir."), 400
+        sent = announce(url, message, group_name=group_name or None)
         return jsonify(ok=True, sent=sent)
     except (ValueError, RuntimeError, smtplib.SMTPException, OSError) as exc:
         return jsonify(error=str(exc)[:350]), 400

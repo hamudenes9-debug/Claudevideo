@@ -1,0 +1,21 @@
+{
+  "name": "mini-sohbet-yz-android",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Mini Sohbet YZ Android WebView app shell",
+  "engines": {
+    "node": ">=22.0.0"
+  },
+  "scripts": {
+    "prepare:web": "node scripts/prepare-web.js",
+    "android:sync": "npm run prepare:web && cap sync android",
+    "android:debug": "npm run android:sync && node scripts/prepare-android.js && cd android && ./gradlew assembleDebug"
+  },
+  "dependencies": {
+    "@capacitor/android": "8.7.1",
+    "@capacitor/core": "8.7.1"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "8.7.1"
+  }
+}

@@ -171,6 +171,8 @@
     .admin-section h3 { margin: 0 0 9px; font-size: 14px; }
     .admin-note { margin: 8px 0 0; color: var(--muted); font-size: 11px; line-height: 1.55; }
     .admin-form { display: flex; gap: 8px; align-items: center; }
+    .admin-form.member-form, .admin-form.watch-form { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+    .member-form #member-group, .watch-form #watch-url { grid-column: 1 / -1; }
     .admin-input, .admin-textarea {
       min-width: 0; flex: 1; border: 1px solid #383838; border-radius: 12px;
       background: #090909; color: var(--text); padding: 11px 12px; font: inherit; font-size: 13px;
@@ -187,8 +189,9 @@
     .admin-status.error { border-color: #784040; color: #ffc1c1; }
     .admin-status.good { border-color: #45604a; color: #d4f4da; }
     .admin-list { display: flex; flex-direction: column; gap: 7px; margin-top: 11px; }
+    .folder-heading { margin: 8px 2px 0; color: #eee; font-size: 12px; font-weight: 750; }
     .admin-list-item { display: flex; align-items: center; gap: 8px; padding: 9px 10px; border: 1px solid #292929; border-radius: 11px; font-size: 12px; }
-    .admin-list-item .item-copy { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+    .admin-list-item .item-copy { flex: 1; min-width: 0; overflow-wrap: anywhere; font-weight: 650; }
     .admin-list-item small { display: block; margin-top: 3px; color: var(--muted); font-size: 10px; }
     .admin-list-item button { border: 1px solid #414141; border-radius: 9px; background: #171717; color: #eee; padding: 6px 8px; font-size: 11px; cursor: pointer; }
     .admin-locked { display: grid; gap: 9px; }
@@ -277,27 +280,34 @@
         </div>
         <div class="admin-locked" id="admin-locked">
           <div class="admin-status">Yönetici anahtarını sunucuda tanımla ve burada gir. Anahtar sadece bu sekmede bellekte tutulur.</div>
+          <form class="admin-form" id="api-server-form" style="margin-bottom:8px">
+            <input class="admin-input" id="api-server-url" type="url" placeholder="https://api.sunucun.com" aria-label="E-posta backend adresi">
+            <button class="admin-button secondary" type="submit">API kaydet</button>
+          </form>
           <form class="admin-form" id="admin-login-form">
             <input class="admin-input" id="admin-token" type="password" autocomplete="current-password" placeholder="Yönetici anahtarı" aria-label="Yönetici anahtarı" required>
             <button class="admin-button" type="submit">Bağlan</button>
           </form>
-          <p class="admin-note">GitHub Pages yalnızca arayüzü barındırır; e-posta ve takip için ayrı bir Python API sunucusu gerekir. Gmail SMTP uygulama şifresini bu sayfaya yazma. Sunucu secret'larına <code>GMAIL_USER</code>, <code>GMAIL_APP_PASSWORD</code>, <code>APP_PUBLIC_URL</code> ve <code>ADMIN_TOKEN</code> ekle.</p>
+          <p class="admin-note">Önce backend HTTPS adresini kaydet (Pages/Android için). GitHub Pages yalnızca arayüzü barındırır; e-posta ve takip için ayrı bir Python API sunucusu gerekir. Gmail SMTP uygulama şifresini bu sayfaya yazma. Sunucu secret'larına <code>GMAIL_USER</code>, <code>GMAIL_APP_PASSWORD</code>, <code>APP_PUBLIC_URL</code> ve <code>ADMIN_TOKEN</code> ekle.</p>
         </div>
         <div class="admin-console" id="admin-console" hidden>
           <div class="admin-status" id="server-status">Sunucu durumu yükleniyor…</div>
           <section class="admin-section">
             <h3>E-posta üyeleri</h3>
-            <form class="admin-form" id="member-form">
+            <form class="admin-form member-form" id="member-form">
+              <input class="admin-input" id="member-name" type="text" autocomplete="name" maxlength="100" placeholder="Ad soyad" aria-label="Üye adı" required>
               <input class="admin-input" id="member-email" type="email" autocomplete="email" placeholder="uye@example.com" aria-label="Üye e-posta adresi" required>
-              <button class="admin-button" type="submit">Üye ekle</button>
+              <input class="admin-input" id="member-group" type="text" maxlength="80" placeholder="Klasör (ör. Arkadaşlar)" aria-label="Kişi klasörü" value="Genel">
+              <button class="admin-button" type="submit">Kişi ekle</button>
             </form>
             <p class="admin-note">Yalnızca bildirim almayı kabul etmiş kişileri ekle. Her e-postada abonelikten çıkış bağlantısı bulunur.</p>
             <div class="admin-list" id="member-list"></div>
           </section>
           <section class="admin-section">
             <h3>Otomatik site takibi</h3>
-            <form class="admin-form" id="watch-form">
+            <form class="admin-form watch-form" id="watch-form">
               <input class="admin-input" id="watch-url" type="url" placeholder="https://hotstudio.itch.io" aria-label="Takip edilecek web adresi" required>
+              <select class="admin-input" id="watch-group" aria-label="Bildirim alacak klasör"><option value="">Tüm klasörler</option></select>
               <button class="admin-button" type="submit">Takibe al</button>
             </form>
             <p class="admin-note">Sayfalar 15 dakikada bir kontrol edilir. İlk kontrol başlangıç durumunu kaydeder; sonraki metin değişikliklerinde üyelere e-posta gider.</p>
@@ -307,6 +317,7 @@
             <h3>Şimdi duyuru gönder</h3>
             <form id="announce-form">
               <input class="admin-input" id="announce-url" type="url" placeholder="https://hotstudio.itch.io" aria-label="Duyuru bağlantısı" required>
+              <select class="admin-input" id="announce-group" aria-label="Duyuru alacak klasör" style="margin-top:8px"><option value="">Tüm klasörler</option></select>
               <textarea class="admin-textarea" id="announce-message" maxlength="2000" placeholder="Duyuru mesajı (isteğe bağlı)" aria-label="Duyuru mesajı"></textarea>
               <button class="admin-button" type="submit" style="margin-top:8px;width:100%">Üyelere e-posta gönder</button>
             </form>
@@ -471,12 +482,15 @@
       const adminConsole = document.getElementById('admin-console');
       const adminStatus = document.getElementById('server-status');
       let adminToken = '';
+      let cachedMembers = [];
+      const API_BASE_STORAGE_KEY = 'mini-sohbet-yz-api-base';
+      let apiBaseOverride = document.querySelector('meta[name="api-base-url"]')?.content.trim().replace(/\/+$/, '') || '';
+      try { apiBaseOverride = localStorage.getItem(API_BASE_STORAGE_KEY) || apiBaseOverride; } catch (_) { /* Storage is optional. */ }
 
       async function adminApi(path, options = {}) {
         const headers = { 'Content-Type': 'application/json', ...(adminToken ? { Authorization: `Bearer ${adminToken}` } : {}), ...(options.headers || {}) };
-        const apiBase = document.querySelector('meta[name="api-base-url"]')?.content.trim().replace(/\/+$/, '') || '';
         const apiPath = path.replace(/^\/+/, '');
-        const apiUrl = apiBase ? `${apiBase}/${apiPath}` : new URL(apiPath, document.baseURI).href;
+        const apiUrl = apiBaseOverride ? `${apiBaseOverride}/${apiPath}` : new URL(apiPath, document.baseURI).href;
         const response = await fetch(apiUrl, { ...options, headers });
         const data = await response.json().catch(() => ({}));
         if (!response.ok) {
@@ -497,21 +511,44 @@
         adminLocked.hidden = true; adminConsole.hidden = false;
         adminMessage(`Sunucu bağlı · ${status.member_count} üye · ${status.watch_count} takip adresi · ${Math.round(status.poll_seconds / 60)} dakikada bir kontrol`, !status.smtp_configured);
         if (!status.smtp_configured) adminMessage('Yönetim bağlı; Gmail SMTP hazır değil. Sunucudaki gizli ortam değişkenlerini kontrol et.', true);
-        renderMembers(memberData.members); renderWatches(watchData.watches);
+        cachedMembers = memberData.members;
+        updateGroupSelects(cachedMembers);
+        renderMembers(cachedMembers); renderWatches(watchData.watches);
+      }
+      function updateGroupSelects(members) {
+        const groups = [...new Set(members.map(member => member.group_name).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'tr'));
+        for (const id of ['watch-group', 'announce-group']) {
+          const select = document.getElementById(id); const previous = select.value;
+          select.replaceChildren(new Option('Tüm klasörler', ''));
+          groups.forEach(group => select.add(new Option(group, group)));
+          if (groups.includes(previous)) select.value = previous;
+        }
       }
       function renderMembers(members) {
         const list = document.getElementById('member-list'); list.replaceChildren();
-        if (!members.length) { const empty = document.createElement('div'); empty.className = 'admin-note'; empty.textContent = 'Henüz üye eklenmedi.'; list.appendChild(empty); return; }
+        if (!members.length) { const empty = document.createElement('div'); empty.className = 'admin-note'; empty.textContent = 'Henüz kişi eklenmedi.'; list.appendChild(empty); return; }
+        const folders = new Map();
         for (const member of members) {
-          const row = document.createElement('div'); row.className = 'admin-list-item';
-          const copy = document.createElement('span'); copy.className = 'item-copy'; copy.textContent = member.email;
-          const remove = document.createElement('button'); remove.type = 'button'; remove.textContent = 'Kaldır';
-          remove.addEventListener('click', async () => {
-            if (!window.confirm(`${member.email} adresini listeden kaldırayım mı?`)) return;
-            try { await adminApi(`/api/members/${member.id}`, { method: 'DELETE' }); await refreshAdmin(); }
-            catch (error) { adminMessage(error.message, true); }
-          });
-          row.append(copy, remove); list.appendChild(row);
+          const folder = member.group_name || 'Genel';
+          if (!folders.has(folder)) folders.set(folder, []);
+          folders.get(folder).push(member);
+        }
+        for (const [folder, contacts] of folders) {
+          const heading = document.createElement('div'); heading.className = 'folder-heading';
+          heading.textContent = `${folder} · ${contacts.length} kişi`; list.appendChild(heading);
+          for (const member of contacts) {
+            const row = document.createElement('div'); row.className = 'admin-list-item';
+            const copy = document.createElement('span'); copy.className = 'item-copy'; copy.textContent = member.name;
+            const details = document.createElement('small'); details.textContent = member.email;
+            copy.appendChild(details);
+            const remove = document.createElement('button'); remove.type = 'button'; remove.textContent = 'Kaldır';
+            remove.addEventListener('click', async () => {
+              if (!window.confirm(`${member.name} (${member.email}) kişisini “${folder}” klasöründen kaldırılsın mı?`)) return;
+              try { await adminApi(`/api/members/${member.id}`, { method: 'DELETE' }); await refreshAdmin(); }
+              catch (error) { adminMessage(error.message, true); }
+            });
+            row.append(copy, remove); list.appendChild(row);
+          }
         }
       }
       function renderWatches(watches) {
@@ -520,7 +557,8 @@
         for (const watch of watches) {
           const row = document.createElement('div'); row.className = 'admin-list-item';
           const copy = document.createElement('span'); copy.className = 'item-copy'; copy.textContent = watch.url;
-          const details = document.createElement('small'); details.textContent = watch.last_error ? `Hata: ${watch.last_error}` : watch.checked_at ? `Son kontrol: ${new Date(watch.checked_at).toLocaleString('tr-TR')}` : 'İlk kontrol bekleniyor';
+          const status = watch.last_error ? `Hata: ${watch.last_error}` : watch.checked_at ? `Son kontrol: ${new Date(watch.checked_at).toLocaleString('tr-TR')}` : 'İlk kontrol bekleniyor';
+          const details = document.createElement('small'); details.textContent = `${watch.group_name ? `Klasör: ${watch.group_name} · ` : 'Tüm klasörler · '}${status}`;
           copy.appendChild(details);
           const remove = document.createElement('button'); remove.type = 'button'; remove.textContent = 'Kaldır';
           remove.addEventListener('click', async () => {
@@ -537,6 +575,10 @@
         const match = text.match(/(?:https?:\/\/)?(?:[a-z0-9](?:[a-z0-9-]*[a-z0-9])?\.)+[a-z]{2,}(?:\/[^\s]*)?/i);
         return match ? match[0].replace(/[),.!?]+$/g, '') : null;
       }
+      function commandGroup(text) {
+        const match = text.match(/(?:klasör|grup)\s*[:=]\s*([\p{L}\p{N}_ -]{1,80})$/iu);
+        return match ? match[1].trim() : '';
+      }
       async function handleEmailCommand(text) {
         const url = commandUrl(text);
         if (!url || !/(güncelle|takip|izle|duyuru)/i.test(text)) return null;
@@ -544,18 +586,22 @@
           openAdmin();
           return 'E-posta yönetimini önce anahtarla açmalısın. Üstteki e-posta simgesine dokunup yönetici anahtarını gir.';
         }
-        const wantsWatch = /\\b(takibe al|takip et|izle)\\b/i.test(text);
+        const wantsWatch = /\b(takibe al|takip et|izle)\b/i.test(text);
         const wantsBroadcast = /güncellemesini bildir|güncellemeyi bildir|üyelere bildir|duyuru gönder/i.test(text);
+        const groupName = commandGroup(text);
         try {
           if (wantsWatch) {
-            const result = await adminApi('/api/watches', { method: 'POST', body: JSON.stringify({ url }) });
-            return `${result.url} otomatik takibe alındı. İlk kontrol başlangıç durumunu kaydeder; değişiklik bulununca üyelere e-posta gönderilir.`;
+            const result = await adminApi('/api/watches', { method: 'POST', body: JSON.stringify({ url, group_name: groupName }) });
+            const target = groupName ? `“${groupName}” klasörüne` : 'tüm klasörlere';
+            return `${result.url} otomatik takibe alındı. Değişiklik bulununca ${target} e-posta gönderilecek.`;
           }
           if (wantsBroadcast) {
             const status = await adminApi('/api/status');
-            if (!window.confirm(`${url} duyurusu ${status.member_count} üyeye e-posta olarak gönderilsin mi?`)) return 'Duyuru gönderilmedi.';
-            const result = await adminApi('/api/announce', { method: 'POST', body: JSON.stringify({ url, message: '' }) });
-            return `Duyuru gönderildi. ${result.sent} üyeye e-posta ulaştırıldı.`;
+            const targetMembers = groupName ? cachedMembers.filter(member => member.group_name === groupName) : cachedMembers;
+            const target = groupName ? `“${groupName}” klasöründeki ${targetMembers.length} kişiye` : `${status.member_count} üyeye`;
+            if (!window.confirm(`${url} duyurusu ${target} e-posta olarak gönderilsin mi?`)) return 'Duyuru gönderilmedi.';
+            const result = await adminApi('/api/announce', { method: 'POST', body: JSON.stringify({ url, message: '', group_name: groupName }) });
+            return `Duyuru gönderildi. ${result.sent} kişiye e-posta ulaştırıldı.`;
           }
         } catch (error) { return `E-posta işlemi tamamlanamadı: ${error.message}`; }
         return null;
@@ -635,6 +681,21 @@
       document.getElementById('email-admin-close').addEventListener('click', closeAdmin);
       adminOverlay.addEventListener('click', event => { if (event.target === adminOverlay) closeAdmin(); });
       document.addEventListener('keydown', event => { if (event.key === 'Escape' && !adminOverlay.hidden) closeAdmin(); });
+      const apiServerInput = document.getElementById('api-server-url');
+      apiServerInput.value = apiBaseOverride;
+      document.getElementById('api-server-form').addEventListener('submit', event => {
+        event.preventDefault(); const value = apiServerInput.value.trim().replace(/\/+$/, '');
+        try {
+          if (value) {
+            const parsed = new URL(value);
+            if (parsed.protocol !== 'https:' && !['localhost', '127.0.0.1'].includes(parsed.hostname)) throw new Error('Güvenlik için backend HTTPS kullanmalı.');
+            apiBaseOverride = parsed.origin;
+          } else apiBaseOverride = '';
+          try { localStorage.setItem(API_BASE_STORAGE_KEY, apiBaseOverride); } catch (_) { /* Session can continue without persistence. */ }
+          apiServerInput.value = apiBaseOverride;
+          showToast(apiBaseOverride ? 'API adresi kaydedildi' : 'Sayfanın varsayılan API adresi kullanılacak');
+        } catch (error) { showToast(error.message || 'Geçerli bir API adresi gir.'); }
+      });
       document.getElementById('admin-login-form').addEventListener('submit', async event => {
         event.preventDefault();
         adminToken = document.getElementById('admin-token').value.trim();
@@ -651,22 +712,31 @@
         const notice = adminLocked.querySelector('.admin-status'); notice.textContent = 'Oturum kapatıldı. Yönetici anahtarını girerek yeniden bağlan.'; notice.classList.remove('error', 'good');
       });
       document.getElementById('member-form').addEventListener('submit', async event => {
-        event.preventDefault(); const emailInput = document.getElementById('member-email');
-        try { await adminApi('/api/members', { method: 'POST', body: JSON.stringify({ email: emailInput.value }) }); emailInput.value = ''; await refreshAdmin(); }
-        catch (error) { adminMessage(error.message, true); }
+        event.preventDefault();
+        const nameInput = document.getElementById('member-name'); const emailInput = document.getElementById('member-email');
+        const groupInput = document.getElementById('member-group');
+        try {
+          await adminApi('/api/members', { method: 'POST', body: JSON.stringify({ name: nameInput.value, email: emailInput.value, group_name: groupInput.value }) });
+          nameInput.value = ''; emailInput.value = ''; if (!groupInput.value.trim()) groupInput.value = 'Genel';
+          await refreshAdmin();
+        } catch (error) { adminMessage(error.message, true); }
       });
       document.getElementById('watch-form').addEventListener('submit', async event => {
         event.preventDefault(); const urlInput = document.getElementById('watch-url');
-        try { const result = await adminApi('/api/watches', { method: 'POST', body: JSON.stringify({ url: urlInput.value }) }); urlInput.value = ''; adminMessage(result.message); await refreshAdmin(); }
+        const groupName = document.getElementById('watch-group').value;
+        try { const result = await adminApi('/api/watches', { method: 'POST', body: JSON.stringify({ url: urlInput.value, group_name: groupName }) }); urlInput.value = ''; adminMessage(result.message); await refreshAdmin(); }
         catch (error) { adminMessage(error.message, true); }
       });
       document.getElementById('announce-form').addEventListener('submit', async event => {
         event.preventDefault(); const url = document.getElementById('announce-url').value.trim();
         const message = document.getElementById('announce-message').value.trim();
-        if (!window.confirm(`Bu duyuru kayıtlı üyelere e-posta olarak gönderilsin mi?\\n\\n${url}`)) return;
+        const groupName = document.getElementById('announce-group').value;
+        const targets = groupName ? cachedMembers.filter(member => member.group_name === groupName).length : cachedMembers.length;
+        const destination = groupName ? `“${groupName}” klasöründeki ${targets} kişiye` : `${targets} üyeye`;
+        if (!window.confirm(`Bu duyuru ${destination} e-posta olarak gönderilsin mi?\\n\\n${url}`)) return;
         try {
-          const result = await adminApi('/api/announce', { method: 'POST', body: JSON.stringify({ url, message }) });
-          adminMessage(`Duyuru ${result.sent} üyeye gönderildi.`); document.getElementById('announce-message').value = '';
+          const result = await adminApi('/api/announce', { method: 'POST', body: JSON.stringify({ url, message, group_name: groupName }) });
+          adminMessage(`Duyuru ${result.sent} kişiye gönderildi.`); document.getElementById('announce-message').value = '';
         } catch (error) { adminMessage(error.message, true); }
       });
       document.querySelectorAll('.suggestion').forEach(button => button.addEventListener('click', () => sendMessage(button.textContent)));
