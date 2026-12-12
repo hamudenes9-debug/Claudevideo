@@ -293,6 +293,13 @@
         </div>
         <div class="admin-console" id="admin-console" hidden>
           <div class="admin-status" id="server-status">Sunucu durumu yükleniyor…</div>
+          <div id="gemini-key-settings">
+            <form class="admin-form" id="gemini-key-form" style="margin-top:8px">
+              <input class="admin-input" id="gemini-api-key" type="password" autocomplete="off" maxlength="500" placeholder="Gemini API anahtarı (isteğe bağlı)" aria-label="Gemini API anahtarı">
+              <button class="admin-button secondary" type="submit">Bu oturumda kullan</button>
+            </form>
+            <p class="admin-note">Anahtar kaydedilmez; yalnızca bu oturum belleğinde tutulur ve backend’e iletilir. Boş gönderirsen oturum anahtarı temizlenir. Daha güvenlisi, backend secret’ına eklemektir.</p>
+          </div>
           <section class="admin-section">
             <h3>E-posta üyeleri</h3>
             <form class="admin-form member-form" id="member-form">
@@ -465,6 +472,7 @@
       const adminConsole = document.getElementById('admin-console');
       const adminStatus = document.getElementById('server-status');
       let adminToken = '';
+      let sessionGeminiKey = '';
       let cachedMembers = [];
       const API_BASE_STORAGE_KEY = 'mini-sohbet-yz-api-base';
       const LOCAL_MODE_KEY = 'mini-sohbet-yz-local-mode';
@@ -499,6 +507,7 @@
       function refreshLocalAdmin() {
         cachedMembers = readLocalList(LOCAL_MEMBERS_KEY);
         adminLocked.hidden = true; adminConsole.hidden = false;
+        document.getElementById('gemini-key-settings').hidden = true;
         adminMessage(`Yerel mod · ${cachedMembers.length} kişi · veriler sadece bu cihazda`, false);
         renderMembers(cachedMembers);
       }
@@ -529,7 +538,9 @@
           adminApi('/api/status'), adminApi('/api/members')
         ]);
         adminLocked.hidden = true; adminConsole.hidden = false;
-        adminMessage(`Sunucu bağlı · ${status.member_count} üye · Gemini ${status.gemini_configured ? 'hazır' : 'API anahtarı eksik'} · e-posta ${status.smtp_configured ? 'hazır' : 'SMTP ayarı eksik'}`, !status.smtp_configured || !status.gemini_configured);
+        document.getElementById('gemini-key-settings').hidden = false;
+        const geminiReady = status.gemini_configured || Boolean(sessionGeminiKey);
+        adminMessage(`Sunucu bağlı · ${status.member_count} üye · Gemini ${geminiReady ? 'hazır' : 'API anahtarı eksik'} · e-posta ${status.smtp_configured ? 'hazır' : 'SMTP ayarı eksik'}`, !status.smtp_configured || !geminiReady);
         cachedMembers = memberData.members;
         renderMembers(cachedMembers);
       }
@@ -633,7 +644,7 @@
             role: row.classList.contains('user-row') ? 'user' : 'model',
             text: row.querySelector('.bubble')?.textContent.trim() || ''
           })).filter(item => isMailRelated(item.text)).slice(-6);
-          const result = await adminApi('/api/mail-help', { method: 'POST', body: JSON.stringify({ question: text, history }) });
+          const result = await adminApi('/api/mail-help', { method: 'POST', body: JSON.stringify({ question: text, history, ...(sessionGeminiKey ? { api_key: sessionGeminiKey } : {}) }) });
           return result.answer;
         } catch (error) {
           const localAnswer = offlineMailAnswer(text);
@@ -732,6 +743,12 @@
         } catch (error) { showToast(error.message || 'Geçerli bir API adresi gir.'); }
       });
       document.getElementById('local-mode-start').addEventListener('click', activateLocalMode);
+      document.getElementById('gemini-key-form').addEventListener('submit', event => {
+        event.preventDefault();
+        sessionGeminiKey = document.getElementById('gemini-api-key').value.trim();
+        document.getElementById('gemini-api-key').value = '';
+        adminMessage(sessionGeminiKey ? 'Gemini anahtarı bu oturum için belleğe alındı; uygulama kapanınca silinir.' : 'Oturum anahtarı temizlendi; varsa backend secret anahtarı kullanılacak.', false);
+      });
       document.getElementById('admin-login-form').addEventListener('submit', async event => {
         event.preventDefault();
         adminToken = document.getElementById('admin-token').value.trim();
@@ -743,7 +760,7 @@
         }
       });
       document.getElementById('admin-logout').addEventListener('click', () => {
-        adminToken = ''; localMode = false; document.getElementById('admin-token').value = '';
+        adminToken = ''; sessionGeminiKey = ''; localMode = false; document.getElementById('admin-token').value = '';
         try { localStorage.removeItem(LOCAL_MODE_KEY); } catch (_) { /* Optional. */ }
         adminConsole.hidden = true; adminLocked.hidden = false;
         const notice = adminLocked.querySelector('.admin-status'); notice.textContent = 'Oturum kapatıldı. Backend anahtarıyla bağlanabilir veya hostsuz modu seçebilirsin.'; notice.classList.remove('error', 'good');

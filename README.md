@@ -79,8 +79,10 @@ Host panelinin **secret environment variables** bölümüne şunları ekle:
 - `ADMIN_TOKEN`: uzun ve rastgele bir yönetici anahtarı.
 - `GMAIL_USER`: Gmail gönderen adresi.
 - `GMAIL_APP_PASSWORD`: Google hesabında 2 adımlı doğrulamayı açtıktan sonra oluşturulan **uygulama şifresi**; normal Gmail şifreni kullanma.
-- `GEMINI_API_KEY`: Google AI Studio’dan alınan Gemini API anahtarı; yalnızca backend secret olarak ekle.
+- `GEMINI_API_KEY`: Google AI Studio’dan alınan Gemini API anahtarı; önerilen kullanım backend secret olarak eklemektir.
 - İsteğe bağlı `GEMINI_MODEL`: model adı; varsayılan `gemini-2.5-flash`.
+
+İstersen backend’e bağlandıktan sonra anahtarı yönetim panelindeki Gemini alanına da girebilirsin. Bu seçenek anahtarı yalnızca açık uygulama oturumunun belleğinde tutar ve HTTPS backend’e istek sırasında iletir; cihazda kaydetmez. Paylaşılan cihazlar için backend secret yöntemini kullan.
 - `APP_PUBLIC_URL`: uygulamanın HTTPS adresi (ör. `https://uygulamam.example.com`); abonelikten çıkış bağlantıları için gereklidir.
 - `DATA_DIR`: kalıcı disk/volume yolu (ör. `/var/data`).
 - `CORS_ORIGINS`: izin verilen web origin'leri, virgülle ayrılmış; ör. `https://hamudenes9-debug.github.io,https://localhost`.

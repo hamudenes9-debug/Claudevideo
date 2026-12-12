@@ -491,9 +491,11 @@ def mail_help():
         return jsonify(error="Mail sorununu yaz."), 400
     if len(question) > 4000:
         return jsonify(error="Soru en fazla 4000 karakter olabilir."), 400
-    api_key = os.environ.get("GEMINI_API_KEY", "").strip()
+    api_key = str(data.get("api_key", "")).strip() or os.environ.get("GEMINI_API_KEY", "").strip()
+    if len(api_key) > 500:
+        return jsonify(error="Gemini API anahtarı geçersiz."), 400
     if not api_key:
-        return jsonify(error="Sunucuda GEMINI_API_KEY yapılandırılmamış."), 503
+        return jsonify(error="Gemini API anahtarı sunucuda veya bu oturumda tanımlanmalı."), 503
     model = os.environ.get("GEMINI_MODEL", "gemini-2.5-flash").strip()
     if not re.fullmatch(r"[A-Za-z0-9._-]{1,100}", model):
         return jsonify(error="GEMINI_MODEL ayarı geçersiz."), 503
