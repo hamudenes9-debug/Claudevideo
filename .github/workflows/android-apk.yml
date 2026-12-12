@@ -42,8 +42,8 @@ jobs:
           cache: npm
       - name: Set up Android SDK
         uses: android-actions/setup-android@v4
-      - name: Install Android 37 SDK platform
-        run: sdkmanager "platforms;android-37" "build-tools;37.0.0"
+      - name: Install Android SDK platform and build tools
+        run: sdkmanager "platforms;android-37" "build-tools;36.0.0"
       - name: Install Node dependencies
         run: npm ci
       - name: Prepare web app
