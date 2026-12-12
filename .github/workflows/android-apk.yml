@@ -1,0 +1,63 @@
+name: Build Android APK
+
+on:
+  push:
+    branches: [main, 'arena/**']
+    paths:
+      - index.html
+      - capacitor.config.json
+      - package.json
+      - package-lock.json
+      - scripts/**
+      - .github/workflows/android-apk.yml
+  pull_request:
+    branches: [main]
+    paths:
+      - index.html
+      - capacitor.config.json
+      - package.json
+      - package-lock.json
+      - scripts/**
+      - .github/workflows/android-apk.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v7
+      - name: Set up Java
+        uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '21'
+      - name: Set up Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+          cache: npm
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v4
+      - name: Install Android 37 SDK platform
+        run: sdkmanager "platforms;android-37" "build-tools;37.0.0"
+      - name: Install Node dependencies
+        run: npm ci
+      - name: Prepare web app
+        run: npm run prepare:web
+      - name: Generate Android project
+        run: npx cap add android
+      - name: Sync Capacitor app
+        run: npx cap sync android
+      - name: Build installable debug APK
+        run: cd android && ./gradlew assembleDebug
+      - name: Upload APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: mini-sohbet-yz-debug-apk
+          path: android/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
+          retention-days: 30

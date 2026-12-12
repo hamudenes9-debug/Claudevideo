@@ -3,3 +3,8 @@
 __pycache__/
 *.py[cod]
 data/
+node_modules/
+www/
+android/
+.gradle/
+*.apk

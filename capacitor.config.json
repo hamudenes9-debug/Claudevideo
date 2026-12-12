@@ -1,0 +1,8 @@
+{
+  "appId": "com.hamudenes9debug.minisohbet",
+  "appName": "Mini Sohbet YZ",
+  "webDir": "www",
+  "server": {
+    "androidScheme": "https"
+  }
+}
