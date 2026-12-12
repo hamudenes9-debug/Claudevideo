@@ -9,7 +9,7 @@
   "scripts": {
     "prepare:web": "node scripts/prepare-web.js",
     "android:sync": "npm run prepare:web && cap sync android",
-    "android:debug": "npm run android:sync && cd android && ./gradlew assembleDebug"
+    "android:debug": "npm run android:sync && node scripts/prepare-android.js && cd android && ./gradlew assembleDebug"
   },
   "dependencies": {
     "@capacitor/android": "9.2.0",
