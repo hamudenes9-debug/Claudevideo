@@ -55,7 +55,21 @@ jobs:
       - name: Sync Capacitor app
         run: npx cap sync android
       - name: Build installable debug APK
-        run: cd android && ./gradlew assembleDebug
+        id: gradle
+        run: |
+          set -o pipefail
+          cd android
+          ./gradlew assembleDebug --stacktrace --console=plain 2>&1 | tee ../gradle-build.log
+      - name: Surface Gradle failure details
+        if: failure() && steps.gradle.outcome == 'failure'
+        run: |
+          python - <<'PY'
+          from pathlib import Path
+          log = Path('gradle-build.log').read_text(errors='replace') if Path('gradle-build.log').exists() else 'No Gradle log was captured.'
+          details = ' | '.join(log.splitlines()[-30:])[-4000:]
+          details = details.replace('%', '%25')
+          print(f'::error title=Gradle build failure details::{details}')
+          PY
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
         with:
