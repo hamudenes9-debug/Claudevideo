@@ -43,7 +43,7 @@ Kişi eklerken ad, e-posta ve klasör adını gir. Örneğin `Ayşe Yılmaz`, `a
 Uygulama Capacitor WebView kabuğuyla Android APK olarak paketlenir. APK'da sohbet ekranı yerel paketlenir; e-posta ve site takibi için yönetim panelinden HTTPS backend adresini girmen gerekir.
 
 - Otomatik APK: GitHub Actions → **Build Android APK** workflow'u. Başarılı çalışmada `mini-sohbet-yz-debug-apk` artifact'ini indir.
-- Yerel derleme için Node.js 24, Java 21, Android SDK compile API 37 ve target API 36 gerekir:
+- Yerel derleme için Node.js 22+, Java 21 ve Android SDK API 36 gerekir:
 
 ```sh
 npm ci
