@@ -15,7 +15,6 @@ import secrets
 import smtplib
 import socket
 import sqlite3
-import threading
 import time
 import urllib.error
 import urllib.parse
@@ -322,7 +321,7 @@ def monitor_loop() -> None:
 
 
 init_db()
-threading.Thread(target=monitor_loop, name="website-watch-monitor", daemon=True).start()
+# Announcement delivery is now user-triggered from chat; do not run background site polling.
 
 
 @app.after_request
@@ -471,6 +470,30 @@ def send_announcement():
         if len(group_name) > 80:
             return jsonify(error="Klasör adı en fazla 80 karakter olabilir."), 400
         sent = announce(url, message, group_name=group_name or None)
+        return jsonify(ok=True, sent=sent)
+    except (ValueError, RuntimeError, smtplib.SMTPException, OSError) as exc:
+        return jsonify(error=str(exc)[:350]), 400
+
+
+@app.post("/api/broadcast")
+def send_broadcast():
+    error = require_admin()
+    if error:
+        return error
+    data = request.get_json(silent=True) or {}
+    message = str(data.get("message", "")).strip()
+    if not message:
+        return jsonify(error="Duyuru metni boş olamaz."), 400
+    if len(message) > 2000:
+        return jsonify(error="Duyuru metni en fazla 2000 karakter olabilir."), 400
+    # Keep the email subject single-line and derived from the user's announcement.
+    subject_line = " ".join(message.split()).replace("\r", " ").replace("\n", " ")
+    subject = f"Duyuru: {subject_line[:70]}" or "Duyuru"
+    try:
+        sent = send_to_members(subject, message)
+        with db_connect() as db:
+            db.execute("INSERT INTO mail_log(kind,url,sent_count,created_at) VALUES(?,?,?,?)",
+                       ("broadcast", "", sent, now_iso()))
         return jsonify(ok=True, sent=sent)
     except (ValueError, RuntimeError, smtplib.SMTPException, OSError) as exc:
         return jsonify(error=str(exc)[:350]), 400

@@ -171,8 +171,8 @@
     .admin-section h3 { margin: 0 0 9px; font-size: 14px; }
     .admin-note { margin: 8px 0 0; color: var(--muted); font-size: 11px; line-height: 1.55; }
     .admin-form { display: flex; gap: 8px; align-items: center; }
-    .admin-form.member-form, .admin-form.watch-form { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
-    .member-form #member-group, .watch-form #watch-url { grid-column: 1 / -1; }
+    .admin-form.member-form { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+    .member-form #member-group { grid-column: 1 / -1; }
     .admin-input, .admin-textarea {
       min-width: 0; flex: 1; border: 1px solid #383838; border-radius: 12px;
       background: #090909; color: var(--text); padding: 11px 12px; font: inherit; font-size: 13px;
@@ -235,7 +235,7 @@
   <main class="app" aria-label="Mini Sohbet YZ">
     <header class="topbar">
       <div class="brand-mark" aria-hidden="true">YZ</div>
-      <div class="brand-copy"><h1>Mini Sohbet YZ</h1><p>Türkçe sohbet · E-posta ve site takibi</p></div>
+      <div class="brand-copy"><h1>Mini Sohbet YZ</h1><p>Türkçe sohbet · Üyelere duyuru</p></div>
       <div class="top-actions">
         <button class="icon-button" id="new-chat" type="button" aria-label="Yeni sohbet" title="Yeni sohbet">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
@@ -243,7 +243,7 @@
         <button class="icon-button" id="clear-chat" type="button" aria-label="Sohbeti temizle" title="Sohbeti temizle">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M10 11v6m4-6v6M5 7l1 13h12l1-13M9 7V4h6v3"/></svg>
         </button>
-        <button class="icon-button" id="email-admin-open" type="button" aria-label="E-posta ve site takibi" title="E-posta ve site takibi">
+        <button class="icon-button" id="email-admin-open" type="button" aria-label="Üye listesini yönet" title="Üye listesini yönet">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6h16v12H4zM4 7l8 6 8-6"/><path d="M18 3v4M16 5h4"/></svg>
         </button>
       </div>
@@ -253,7 +253,7 @@
       <div class="intro" id="intro">
         <div class="intro-mark" aria-hidden="true">YZ</div>
         <h2>Selam, sohbete başlayalım.</h2>
-        <p>Bir şey sorabilir, aklındaki konuyu anlatabilir ya da aşağıdaki önerilerden birini seçebilirsin.</p>
+        <p>Duyuru göndermek için üye ekle, ardından sohbete <strong>Yayınla: duyuru metnin</strong> yaz ve gönderimi onayla.</p>
         <div class="suggestions" aria-label="Sohbet önerileri">
           <button type="button" class="suggestion">Bana kısa bir şaka yap</button>
           <button type="button" class="suggestion">Bir bilmece sor</button>
@@ -270,12 +270,12 @@
         </button>
       </form>
       <div class="composer-meta"><span>Enter ile gönder · Shift + Enter ile yeni satır</span><span class="word-count" id="word-count">0 / 15.000 kelime</span></div>
-      <p class="notice">Mini Sohbet YZ hazır yanıtlarla çalışır; önemli bilgileri ayrıca doğrula.</p>
+      <p class="notice">Duyuru: <strong>Yayınla: metin</strong> yaz, alıcıları kontrol edip onayla. Otomatik gönderim için backend bağlantısı gerekir.</p>
     </div>
     <div class="admin-overlay" id="admin-overlay" hidden>
       <section class="admin-panel" role="dialog" aria-modal="true" aria-labelledby="admin-title">
         <div class="admin-heading">
-          <div><h2 id="admin-title">E-posta ve site takibi</h2><p>Üye listesini yönet, web sayfalarını izle ve duyuru gönder.</p></div>
+          <div><h2 id="admin-title">Üyeler ve duyurular</h2><p>Üye ekle; sohbete duyurunu yazıp onayla, e-posta olarak gönderelim.</p></div>
           <button class="icon-button" id="email-admin-close" type="button" aria-label="Yönetimi kapat">✕</button>
         </div>
         <div class="admin-locked" id="admin-locked">
@@ -289,7 +289,7 @@
             <button class="admin-button" type="submit">Backend'e bağlan</button>
           </form>
           <button class="admin-button secondary" id="local-mode-start" type="button" style="width:100%;margin-top:8px">Hostsuz, bu cihazda kullan</button>
-          <p class="admin-note">Hostsuz modda kişiler yalnızca bu cihazda saklanır; duyuru Gmail/e-posta uygulamasında taslak açar, sen gönder tuşuna basarsın. Otomatik arka plan site takibi ve otomatik e-posta için backend gerekir. Gmail uygulama şifresini HTML'e/APK'ya yazma.</p>
+          <p class="admin-note">Hostsuz modda kişiler yalnızca bu cihazda saklanır; duyuru Gmail/e-posta uygulamasında taslak açar, sen gönder tuşuna basarsın. Duyuruları otomatik göndermek için backend gerekir. Gmail uygulama şifresini HTML'e/APK'ya yazma.</p>
         </div>
         <div class="admin-console" id="admin-console" hidden>
           <div class="admin-status" id="server-status">Sunucu durumu yükleniyor…</div>
@@ -304,25 +304,7 @@
             <p class="admin-note">Yalnızca bildirim almayı kabul etmiş kişileri ekle. Her e-postada abonelikten çıkış bağlantısı bulunur.</p>
             <div class="admin-list" id="member-list"></div>
           </section>
-          <section class="admin-section">
-            <h3>Otomatik site takibi</h3>
-            <form class="admin-form watch-form" id="watch-form">
-              <input class="admin-input" id="watch-url" type="url" placeholder="https://hotstudio.itch.io" aria-label="Takip edilecek web adresi" required>
-              <select class="admin-input" id="watch-group" aria-label="Bildirim alacak klasör"><option value="">Tüm klasörler</option></select>
-              <button class="admin-button" type="submit">Takibe al</button>
-            </form>
-            <p class="admin-note">Sayfalar 15 dakikada bir kontrol edilir. İlk kontrol başlangıç durumunu kaydeder; sonraki metin değişikliklerinde üyelere e-posta gider.</p>
-            <div class="admin-list" id="watch-list"></div>
-          </section>
-          <section class="admin-section">
-            <h3>Şimdi duyuru gönder</h3>
-            <form id="announce-form">
-              <input class="admin-input" id="announce-url" type="url" placeholder="https://hotstudio.itch.io" aria-label="Duyuru bağlantısı" required>
-              <select class="admin-input" id="announce-group" aria-label="Duyuru alacak klasör" style="margin-top:8px"><option value="">Tüm klasörler</option></select>
-              <textarea class="admin-textarea" id="announce-message" maxlength="2000" placeholder="Duyuru mesajı (isteğe bağlı)" aria-label="Duyuru mesajı"></textarea>
-              <button class="admin-button" type="submit" style="margin-top:8px;width:100%">Üyelere e-posta gönder</button>
-            </form>
-          </section>
+          <p class="admin-note">Duyuru göndermek için sohbet alanına <strong>Yayınla: duyuru metnin</strong> yaz. Göndermeden önce onay istenir. Otomatik e-posta için backend gerekir; Gmail şifresi APK'ya yazılmaz.</p>
           <button class="admin-button secondary" id="admin-logout" type="button">Oturumu kapat</button>
         </div>
       </section>
@@ -487,7 +469,6 @@
       const API_BASE_STORAGE_KEY = 'mini-sohbet-yz-api-base';
       const LOCAL_MODE_KEY = 'mini-sohbet-yz-local-mode';
       const LOCAL_MEMBERS_KEY = 'mini-sohbet-yz-local-members';
-      const LOCAL_WATCHES_KEY = 'mini-sohbet-yz-local-watches';
       let localMode = false;
       try { localMode = localStorage.getItem(LOCAL_MODE_KEY) === 'true'; } catch (_) { /* Local mode can still be enabled for this session. */ }
       let apiBaseOverride = document.querySelector('meta[name="api-base-url"]')?.content.trim().replace(/\/+$/, '') || '';
@@ -517,30 +498,24 @@
       }
       function refreshLocalAdmin() {
         cachedMembers = readLocalList(LOCAL_MEMBERS_KEY);
-        const watches = readLocalList(LOCAL_WATCHES_KEY);
         adminLocked.hidden = true; adminConsole.hidden = false;
-        adminMessage(`Yerel mod · ${cachedMembers.length} kişi · ${watches.length} site listede · veriler sadece bu cihazda`, false);
-        updateGroupSelects(cachedMembers);
-        renderMembers(cachedMembers); renderWatches(watches);
-        document.querySelector('#admin-console .admin-section:nth-of-type(2) h3').textContent = 'Yerel site listesi';
-        document.querySelector('#admin-console .admin-section:nth-of-type(2) .admin-note').textContent = 'Hostsuz mod siteleri arka planda kontrol etmez. Siteyi listeye alabilir, güncelleme fark edince elle duyuru açabilirsin.';
-        document.querySelector('#admin-console #announce-form button[type="submit"]').textContent = 'E-posta taslağı aç';
+        adminMessage(`Yerel mod · ${cachedMembers.length} kişi · veriler sadece bu cihazda`, false);
+        renderMembers(cachedMembers);
       }
       function activateLocalMode() {
         localMode = true; adminToken = '';
         try { localStorage.setItem(LOCAL_MODE_KEY, 'true'); } catch (_) { /* Session mode remains active. */ }
         refreshLocalAdmin();
       }
-      function draftLocalEmail(url, message, groupName = '') {
-        const contacts = readLocalList(LOCAL_MEMBERS_KEY).filter(contact => !groupName || contact.group_name === groupName);
-        if (!contacts.length) return { error: groupName ? `“${groupName}” klasöründe kişi yok.` : 'Önce yerel moda kişi ekle.' };
-        if (contacts.length > 50) return { error: 'E-posta taslağına en fazla 50 alıcı eklenebilir; klasörü küçült.' };
-        const host = (() => { try { return new URL(url).hostname; } catch (_) { return url; } })();
-        const subject = `Site güncellemesi: ${host}`;
-        const body = `${message || 'Web sitesinde güncelleme var.'}\n\nAdres: ${url}\n\nBu ileti telefonundaki e-posta uygulamasında taslak olarak açıldı; göndermeden önce kontrol et.`;
+      function draftLocalEmail(message) {
+        const contacts = readLocalList(LOCAL_MEMBERS_KEY);
+        if (!contacts.length) return { error: 'Önce hostsuz moda kişi ekle.' };
+        if (contacts.length > 50) return { error: 'E-posta taslağına en fazla 50 alıcı eklenebilir.' };
+        const firstLine = message.split(/\r?\n/)[0].trim();
+        const subject = `Duyuru: ${(firstLine || 'Mini Sohbet YZ').slice(0, 70)}`;
+        const body = `${message}\n\nBu ileti e-posta uygulamasında taslak olarak açıldı; göndermeden önce kontrol et.`;
         const bcc = contacts.map(contact => contact.email).join(',');
-        const mailto = `mailto:?bcc=${encodeURIComponent(bcc)}&subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
-        window.location.href = mailto;
+        window.location.href = `mailto:?bcc=${encodeURIComponent(bcc)}&subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
         return { opened: true, count: contacts.length };
       }
       function adminMessage(message, isError = false) {
@@ -550,27 +525,13 @@
       }
       async function refreshAdmin() {
         if (localMode) { refreshLocalAdmin(); return; }
-        const [status, memberData, watchData] = await Promise.all([
-          adminApi('/api/status'), adminApi('/api/members'), adminApi('/api/watches')
+        const [status, memberData] = await Promise.all([
+          adminApi('/api/status'), adminApi('/api/members')
         ]);
         adminLocked.hidden = true; adminConsole.hidden = false;
-        adminMessage(`Sunucu bağlı · ${status.member_count} üye · ${status.watch_count} takip adresi · ${Math.round(status.poll_seconds / 60)} dakikada bir kontrol`, !status.smtp_configured);
-        if (!status.smtp_configured) adminMessage('Yönetim bağlı; Gmail SMTP hazır değil. Sunucudaki gizli ortam değişkenlerini kontrol et.', true);
+        adminMessage(`Sunucu bağlı · ${status.member_count} üye · ${status.smtp_configured ? 'e-posta hazır' : 'SMTP ayarı eksik'}`, !status.smtp_configured);
         cachedMembers = memberData.members;
-        updateGroupSelects(cachedMembers);
-        renderMembers(cachedMembers); renderWatches(watchData.watches);
-        document.querySelector('#admin-console .admin-section:nth-of-type(2) h3').textContent = 'Otomatik site takibi';
-        document.querySelector('#admin-console .admin-section:nth-of-type(2) .admin-note').textContent = 'Sayfalar 15 dakikada bir kontrol edilir. İlk kontrol başlangıç durumunu kaydeder; sonraki metin değişikliklerinde üyelere e-posta gider.';
-        document.querySelector('#admin-console #announce-form button[type="submit"]').textContent = 'Üyelere e-posta gönder';
-      }
-      function updateGroupSelects(members) {
-        const groups = [...new Set(members.map(member => member.group_name).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'tr'));
-        for (const id of ['watch-group', 'announce-group']) {
-          const select = document.getElementById(id); const previous = select.value;
-          select.replaceChildren(new Option('Tüm klasörler', ''));
-          groups.forEach(group => select.add(new Option(group, group)));
-          if (groups.includes(previous)) select.value = previous;
-        }
+        renderMembers(cachedMembers);
       }
       function renderMembers(members) {
         const list = document.getElementById('member-list'); list.replaceChildren();
@@ -602,88 +563,42 @@
           }
         }
       }
-      function renderWatches(watches) {
-        const list = document.getElementById('watch-list'); list.replaceChildren();
-        if (!watches.length) { const empty = document.createElement('div'); empty.className = 'admin-note'; empty.textContent = 'Henüz takip edilen site yok.'; list.appendChild(empty); return; }
-        for (const watch of watches) {
-          const row = document.createElement('div'); row.className = 'admin-list-item';
-          const copy = document.createElement('span'); copy.className = 'item-copy'; copy.textContent = watch.url;
-          const status = localMode ? 'Cihaz listesinde · otomatik kontrol kapalı' : watch.last_error ? `Hata: ${watch.last_error}` : watch.checked_at ? `Son kontrol: ${new Date(watch.checked_at).toLocaleString('tr-TR')}` : 'İlk kontrol bekleniyor';
-          const details = document.createElement('small'); details.textContent = `${watch.group_name ? `Klasör: ${watch.group_name} · ` : 'Tüm klasörler · '}${status}`;
-          copy.appendChild(details);
-          const remove = document.createElement('button'); remove.type = 'button'; remove.textContent = 'Kaldır';
-          remove.addEventListener('click', async () => {
-            if (!window.confirm(`${watch.url} takibini kaldırayım mı?`)) return;
-            try {
-              if (localMode) writeLocalList(LOCAL_WATCHES_KEY, readLocalList(LOCAL_WATCHES_KEY).filter(item => item.id !== watch.id));
-              else await adminApi(`/api/watches/${watch.id}`, { method: 'DELETE' });
-              await refreshAdmin();
-            } catch (error) { adminMessage(error.message, true); }
-          });
-          row.append(copy, remove); list.appendChild(row);
-        }
-      }
       function openAdmin() {
         adminOverlay.hidden = false;
         if (localMode) { refreshLocalAdmin(); document.getElementById('member-name').focus(); }
         else document.getElementById('admin-token').focus();
       }
       function closeAdmin() { adminOverlay.hidden = true; }
-      function commandUrl(text) {
-        const match = text.match(/(?:https?:\/\/)?(?:[a-z0-9](?:[a-z0-9-]*[a-z0-9])?\.)+[a-z]{2,}(?:\/[^\s]*)?/i);
-        return match ? match[0].replace(/[),.!?]+$/g, '') : null;
-      }
-      function commandGroup(text) {
-        const match = text.match(/(?:klasör|grup)\s*[:=]\s*([\p{L}\p{N}_ -]{1,80})$/iu);
-        return match ? match[1].trim() : '';
-      }
       async function handleEmailCommand(text) {
-        const rawUrl = commandUrl(text);
-        if (!rawUrl || !/(güncelle|takip|izle|duyuru)/i.test(text)) return null;
-        const url = /^https?:\/\//i.test(rawUrl) ? rawUrl : `https://${rawUrl}`;
-        const wantsWatch = /\b(takibe al|takip et|izle)\b/i.test(text);
-        const wantsBroadcast = /güncellemesini bildir|güncellemeyi bildir|üyelere bildir|duyuru gönder/i.test(text);
-        const groupName = commandGroup(text);
+        const match = text.match(/^\s*(?:yayınla|duyuru gönder)\s*[:\-]\s*([\s\S]+?)\s*$/iu);
+        if (!match) return null;
+        const message = match[1].trim();
+        if (!message) return 'Yayınlanacak duyuru metnini “Yayınla: ...” şeklinde yaz.';
+        if (message.length > 2000) return 'Duyuru metni en fazla 2000 karakter olabilir.';
         if (!localMode && !adminToken) {
           openAdmin();
-          return 'Önce yönetim ekranından hostsuz modu seç ya da backend yönetici anahtarıyla bağlan.';
+          return 'Duyuru göndermek için önce yönetim panelinden backend’e bağlan. Üyelerini ekledikten sonra “Yayınla: duyuru metni” yaz.';
         }
         try {
-          if (wantsWatch) {
-            if (localMode) {
-              if (groupName && !cachedMembers.some(member => member.group_name === groupName)) return `“${groupName}” klasöründe kişi yok; önce kişiyi ekle.`;
-              const watches = readLocalList(LOCAL_WATCHES_KEY);
-              if (watches.some(watch => watch.url === url)) return 'Bu adres zaten cihazındaki takip listesinde.';
-              watches.push({ id: `${Date.now()}-${Math.random()}`, url, group_name: groupName, created_at: new Date().toISOString() });
-              if (!writeLocalList(LOCAL_WATCHES_KEY, watches)) return 'Cihaz listesine kaydedilemedi; depolama alanını kontrol et.';
-              refreshLocalAdmin();
-              return `${url} cihazındaki listeye eklendi. Hostsuz mod arka planda siteyi kontrol edemez; güncellemeyi fark edince “güncellemesini bildir” komutunu kullan.`;
-            }
-            const result = await adminApi('/api/watches', { method: 'POST', body: JSON.stringify({ url, group_name: groupName }) });
-            const target = groupName ? `“${groupName}” klasörüne` : 'tüm klasörlere';
-            return `${result.url} otomatik takibe alındı. Değişiklik bulununca ${target} e-posta gönderilecek.`;
+          const localMembers = localMode ? readLocalList(LOCAL_MEMBERS_KEY) : null;
+          const memberCount = localMode ? localMembers.length : (await adminApi('/api/status')).member_count;
+          if (!memberCount) return 'Üye listesi boş. Önce yönetim panelinden e-posta üyelerini ekle.';
+          const preview = message.length > 180 ? `${message.slice(0, 177)}…` : message;
+          const destination = localMode ? 'e-posta uygulamasında taslak olarak açılsın' : 'tüm üyelere e-posta gönderilsin';
+          if (!window.confirm(`Bu duyuru ${memberCount} üyeye ${destination} mı?\n\n${preview}`)) return 'Duyuru gönderilmedi.';
+          if (localMode) {
+            const result = draftLocalEmail(message);
+            if (result.error) return result.error;
+            return `BCC taslağı ${result.count} alıcıyla açıldı. E-posta uygulamasında kontrol edip Gönder’e bas.`;
           }
-          if (wantsBroadcast) {
-            const targetMembers = groupName ? cachedMembers.filter(member => member.group_name === groupName) : cachedMembers;
-            const count = localMode ? targetMembers.length : (await adminApi('/api/status')).member_count;
-            const target = groupName ? `“${groupName}” klasöründeki ${targetMembers.length} kişiye` : `${count} kişiye`;
-            const action = localMode ? 'e-posta taslağı olarak açılsın mı?' : 'e-posta olarak gönderilsin mi?';
-            if (!window.confirm(`${url} duyurusu ${target} için ${action}`)) return 'Duyuru açılmadı.';
-            if (localMode) {
-              const result = draftLocalEmail(url, '', groupName);
-              if (result.error) return result.error;
-              return `E-posta uygulamasında ${result.count} alıcılı BCC taslağı açıldı. Kontrol edip Gönder'e bas.`;
-            }
-            const result = await adminApi('/api/announce', { method: 'POST', body: JSON.stringify({ url, message: '', group_name: groupName }) });
-            return `Duyuru gönderildi. ${result.sent} kişiye e-posta ulaştırıldı.`;
-          }
-        } catch (error) { return `E-posta işlemi tamamlanamadı: ${error.message}`; }
-        return null;
+          const result = await adminApi('/api/broadcast', { method: 'POST', body: JSON.stringify({ message }) });
+          return `Duyuru e-postası gönderildi: ${result.sent} üyeye.`;
+        } catch (error) { return `Duyuru gönderilemedi: ${error.message}`; }
       }
       function clearConversation() {
         chat.innerHTML = '';
         const freshIntro = document.createElement('div');
-        freshIntro.className = 'intro'; freshIntro.innerHTML = '<div class="intro-mark" aria-hidden="true">YZ</div><h2>Selam, sohbete başlayalım.</h2><p>Bir şey sorabilir, aklındaki konuyu anlatabilir ya da mesajını aşağıya yazabilirsin.</p>';
+        freshIntro.className = 'intro'; freshIntro.innerHTML = '<div class="intro-mark" aria-hidden="true">YZ</div><h2>Selam, sohbete başlayalım.</h2><p>Duyuru göndermek için üye ekle, ardından <strong>Yayınla: duyuru metnin</strong> yaz ve gönderimi onayla.</p>';
         chat.appendChild(freshIntro);
         try { localStorage.removeItem(STORAGE_KEY); } catch (_) { /* Depolama isteğe bağlıdır. */ }
         showToast('Sohbet temizlendi'); input.focus();
@@ -802,42 +717,6 @@
           }
           nameInput.value = ''; emailInput.value = ''; groupInput.value = contact.group_name;
           await refreshAdmin();
-        } catch (error) { adminMessage(error.message, true); }
-      });
-      document.getElementById('watch-form').addEventListener('submit', async event => {
-        event.preventDefault(); const urlInput = document.getElementById('watch-url');
-        const groupName = document.getElementById('watch-group').value;
-        const url = /^https?:\/\//i.test(urlInput.value) ? urlInput.value.trim() : `https://${urlInput.value.trim()}`;
-        try {
-          if (localMode) {
-            if (groupName && !cachedMembers.some(member => member.group_name === groupName)) throw new Error('Bu klasörde kayıtlı kişi yok.');
-            const watches = readLocalList(LOCAL_WATCHES_KEY);
-            if (watches.some(watch => watch.url === url)) throw new Error('Bu adres listede zaten var.');
-            if (!writeLocalList(LOCAL_WATCHES_KEY, [...watches, { id: `${Date.now()}-${Math.random()}`, url, group_name: groupName, created_at: new Date().toISOString() }])) return;
-            urlInput.value = ''; adminMessage('Site cihazındaki listeye eklendi. Hostsuz modda otomatik kontrol yapılmaz.', true); await refreshAdmin(); return;
-          }
-          const result = await adminApi('/api/watches', { method: 'POST', body: JSON.stringify({ url, group_name: groupName }) });
-          urlInput.value = ''; adminMessage(result.message); await refreshAdmin();
-        } catch (error) { adminMessage(error.message, true); }
-      });
-      document.getElementById('announce-form').addEventListener('submit', async event => {
-        event.preventDefault(); const url = document.getElementById('announce-url').value.trim();
-        const message = document.getElementById('announce-message').value.trim();
-        const groupName = document.getElementById('announce-group').value;
-        const targets = groupName ? cachedMembers.filter(member => member.group_name === groupName).length : cachedMembers.length;
-        const destination = groupName ? `“${groupName}” klasöründeki ${targets} kişiye` : `${targets} üyeye`;
-        const actionText = localMode ? 'e-posta taslağı açılsın mı?' : 'e-posta olarak gönderilsin mi?';
-        if (!window.confirm(`Bu duyuru ${destination} için ${actionText}\n\n${url}`)) return;
-        try {
-          if (localMode) {
-            const result = draftLocalEmail(url, message, groupName);
-            if (result.error) { adminMessage(result.error, true); return; }
-            adminMessage(`${result.count} alıcılı BCC taslağı açıldı. E-posta uygulamasında kontrol edip gönder.`, false);
-            document.getElementById('announce-message').value = '';
-            return;
-          }
-          const result = await adminApi('/api/announce', { method: 'POST', body: JSON.stringify({ url, message, group_name: groupName }) });
-          adminMessage(`Duyuru ${result.sent} kişiye gönderildi.`); document.getElementById('announce-message').value = '';
         } catch (error) { adminMessage(error.message, true); }
       });
       document.querySelectorAll('.suggestion').forEach(button => button.addEventListener('click', () => sendMessage(button.textContent)));

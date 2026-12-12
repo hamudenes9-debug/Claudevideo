@@ -1,16 +1,15 @@
 # Mini Sohbet YZ
 
-Mobil uyumlu siyah-beyaz sohbet arayüzü; cihazda saklanan kişi/klasör ve site listeleriyle veya backend destekli e-posta ve otomatik sayfa takibiyle kullanılabilir. Sohbet ekranını tek başına `index.html` olarak ya da APK'yı ayrı bir host olmadan açabilirsin; hostsuz modun sınırları aşağıdadır.
+Mobil uyumlu siyah-beyaz sohbet arayüzü. Yönetim panelinden e-posta üyelerini ekle; sohbete `Yayınla: duyuru metni` yazıp onaylayınca backend üyelere e-posta göndersin. APK hostsuz da açılır, ancak otomatik e-posta gönderimi güvenli SMTP backend'i gerektirir.
 
 ## Özellikler
 
 - Türkçe, mobil öncelikli sohbet arayüzü; sohbet geçmişi tarayıcıda saklanır.
 - Mesaj başına **15.000 kelime** sınırı.
-- Yönetim panelinde kişi adı, e-posta ve klasör/grup ile kişiler ekleme; klasörlere göre listeleme ve kaldırma.
-- Hostsuz modda kişiler, klasörler ve site listesi yalnızca bu cihazın tarayıcı depolamasında tutulur.
-- Gmail SMTP ile kişiye özel selamlama içeren tekil e-postalar (alıcı adresleri birbirine gösterilmez); hostsuz modda ise alıcılar BCC alanında olan, kullanıcının gözden geçirip elle gönderdiği taslak açılır.
-- Site takibini belirli bir klasöre veya tüm kişilere bağlama; sayfa değişikliğinde otomatik e-posta.
-- Panelden klasör seçerek duyuru gönderme; sohbette `hotstudio.itch.io güncellemesini bildir klasör: Arkadaşlar` komutuyla onaylı duyuru.
+- Yönetim panelinde kişi adı, e-posta ve klasör/grup ile üyeleri ekleme; klasörlere göre listeleme ve kaldırma.
+- Sohbette `Yayınla: Yeni içerik yayında! https://example.com` yaz; onaydan sonra backend her üyeye ayrı e-posta gönderir.
+- Hostsuz modda üyeler cihazda saklanır ve aynı komut, alıcıları BCC'ye koyan manuel e-posta taslağı açar.
+- Gmail SMTP ile kişiye özel selamlama; alıcı adresleri birbirine gösterilmez.
 - Her e-postada abonelikten çıkış bağlantısı.
 
 ## Yerelde çalıştırma
@@ -33,21 +32,21 @@ set +a
 python server.py
 ```
 
-Ardından `http://localhost:8080` adresini aç, üstteki e-posta simgesine dokun ve `ADMIN_TOKEN` değerini gir. Yönetici anahtarı tarayıcıda yalnızca sekme belleğinde tutulur.
+Ardından `http://localhost:8080` adresini aç, üstteki üye simgesine dokun ve `ADMIN_TOKEN` değerini gir. Yönetici anahtarı tarayıcıda yalnızca sekme belleğinde tutulur.
 
 ### Kişiler ve klasörler
 
-Kişi eklerken ad, e-posta ve klasör adını gir. Örneğin `Ayşe Yılmaz`, `ayse@example.com`, `Arkadaşlar`. İlk kişi eklendiğinde klasör oluşur; aynı klasör adını seçerek kişileri gruplandırabilirsin. Takip/duyuru ekranında belirli klasörü veya tüm klasörleri seçebilirsin. Sohbet komutları da desteklenir: `hotstudio.itch.io takibe al klasör: Arkadaşlar` ve `hotstudio.itch.io güncellemesini bildir klasör: Arkadaşlar`.
+Kişi eklerken ad, e-posta ve isteğe bağlı klasör adını gir. Duyuru varsayılan olarak tüm üyeye gider. Sohbette `Yayınla: Yeni içerik yayında! https://example.com` yaz; uygulama alıcı sayısını ve metin önizlemesini gösterip onay ister. Onaylarsan e-posta backend üzerinden gönderilir.
 
 ## Hostsuz kullanım
 
-Üstteki e-posta simgesinden yönetim panelini açıp **Hostsuz, bu cihazda kullan** seç. Kişileri klasörlere ekleyebilir ve elle bakacağın siteleri yerel listeye kaydedebilirsin. Bu veriler sadece o cihazdaki uygulama/tarayıcı depolamasında kalır; cihazlar arasında eşitlenmez ve uygulama verileri temizlenirse kaybolabilir. Hostsuz mod siteleri arka planda kontrol etmez ve otomatik e-posta göndermez. Bir güncellemeyi elle fark ettiğinde panelden veya sohbette `hotstudio.itch.io güncellemesini bildir` komutuyla e-posta taslağı aç; alıcılar BCC'ye eklenir, e-posta uygulamasında içeriği kontrol edip Gönder'e basman gerekir. Gmail SMTP uygulama şifresini APK'ya veya HTML'e ekleme.
+Üstteki üye simgesinden yönetim panelini açıp **Hostsuz, bu cihazda kullan** seç. Eklediğin kişiler yalnızca o cihazdaki uygulama/tarayıcı depolamasında kalır; cihazlar arasında eşitlenmez ve uygulama verileri temizlenirse kaybolabilir. Sohbete `Yayınla: duyuru metni` yazınca alıcıları BCC'de olan bir taslak açılır; e-posta uygulamasında kontrol edip Gönder'e basman gerekir. Gmail SMTP uygulama şifresini APK'ya veya HTML'e ekleme.
 
-Otomatik site takibi ve sunucudan e-posta gönderimi için aşağıdaki backend kurulumu gerekir.
+Onaydan sonra e-postayı uygulamanın otomatik göndermesi için aşağıdaki backend gerekir.
 
 ## Android APK
 
-Uygulama Capacitor WebView kabuğuyla Android APK olarak paketlenir. Hostsuz mod APK içinde çalışır. Otomatik site takibi ve backend üzerinden e-posta için yönetim panelinden HTTPS backend adresini girmen gerekir.
+Uygulama Capacitor WebView kabuğuyla Android APK olarak paketlenir. Hostsuz mod APK içinde çalışır ve e-posta taslağı açar. Onaydan sonra otomatik gönderim için yönetim panelinden HTTPS backend adresini girmen gerekir.
 
 - Otomatik APK: GitHub Actions → **Build Android APK** workflow'u. Başarılı çalışmada `mini-sohbet-yz-debug-apk` artifact'ini indir.
 - Yerel derleme için Node.js 22+, Java 21 ve Android SDK API 36 gerekir:
@@ -62,7 +61,7 @@ npm run android:debug
 
 ## GitHub Pages ile statik arayüz
 
-`main` dalındaki Pages workflow'u yalnızca `index.html` dosyasını GitHub Pages'e dağıtır. Site adresi: `https://hamudenes9-debug.github.io/Claudevideo/`. Pages HTML/CSS/JavaScript barındırır; Python backend çalıştırmadığı için Gmail gönderimi ve otomatik takip tek başına Pages üzerinde çalışmaz.
+`main` dalındaki Pages workflow'u yalnızca `index.html` dosyasını GitHub Pages'e dağıtır. Site adresi: `https://hamudenes9-debug.github.io/Claudevideo/`. Pages HTML/CSS/JavaScript barındırır; Python backend çalıştırmadığı için üyelere otomatik e-posta gönderimi tek başına Pages üzerinde çalışmaz.
 
 E-posta özelliklerini açmak için aşağıdaki Python backend'ini ayrıca bir web host'a dağıt. Sonra yönetim panelindeki API adresi alanına backend HTTPS adresini yaz (web sürümünde meta etiketiyle de sabitlenebilir). Backend ortam değişkeninde `CORS_ORIGINS=https://hamudenes9-debug.github.io,https://localhost` kullan. API tokenı yine yönetim panelinde girilir; SMTP şifresi yalnızca backend secret'larında kalır.
 
@@ -82,18 +81,15 @@ Host panelinin **secret environment variables** bölümüne şunları ekle:
 - `APP_PUBLIC_URL`: uygulamanın HTTPS adresi (ör. `https://uygulamam.example.com`); abonelikten çıkış bağlantıları için gereklidir.
 - `DATA_DIR`: kalıcı disk/volume yolu (ör. `/var/data`).
 - `CORS_ORIGINS`: izin verilen web origin'leri, virgülle ayrılmış; ör. `https://hamudenes9-debug.github.io,https://localhost`.
-- İsteğe bağlı `POLL_INTERVAL_SECONDS`: kontrol sıklığı; en az 300 saniye, varsayılan 900 saniye.
 
-**Uygulama şifresini veya `ADMIN_TOKEN` değerini HTML/JavaScript'e, Git'e ya da sohbete koyma.** Gmail SMTP bağlantısı backend'den TLS üzerinden yapılır. Host'ta kalıcı disk bağla ve tek uygulama örneği/tek Gunicorn worker çalıştır; SQLite veritabanı ve zamanlanmış takip bu diskte saklanır.
+**Uygulama şifresini veya `ADMIN_TOKEN` değerini HTML/JavaScript'e, Git'e ya da sohbete koyma.** Gmail SMTP bağlantısı backend'den TLS üzerinden yapılır. Host'ta kalıcı disk bağla ve tek uygulama örneği/tek Gunicorn worker çalıştır; SQLite üyeleri ve gönderim kayıtlarını bu diskte saklar.
 
-Takip paneline veya sohbete örneğin `hotstudio.itch.io takibe al` yaz. İlk kontrol sayfanın mevcut durumunu kaydeder; ilk kontrolde e-posta gönderilmez. Sonraki kontrol aralıklarında görünür sayfa metni değişirse listeye bildirim gönderilir. Elle duyuru için `hotstudio.itch.io güncellemesini bildir` komutu onay sorar ve hemen gönderir.
-
-Sadece bildirim almayı kabul etmiş kişileri listeye ekle. Otomatik izleme, erişilebilir HTML/metin sayfasının görünen metnini karşılaştırır; dinamik içerikler değişiklik gibi algılanabilir. Yerel/özel IP adresleri izleme için reddedilir.
+Sohbete `Yayınla: Yeni içerik yayında! https://example.com` yaz. Uygulama alıcı sayısını ve metin önizlemesini gösterir; onaydan sonra backend her üyeye kişiye özel e-posta gönderir. Üyeleri yalnızca bildirim almayı kabul etmiş kişiler arasından ekle.
 
 ## Güvenlik ve sınırlar
 
 - SMTP uygulama şifresi sadece sunucu ortam değişkenindedir; arayüzden alınmaz veya API yanıtında gösterilmez.
-- Üye/takip/duyuru API'leri `Authorization: Bearer <ADMIN_TOKEN>` ile korunur.
-- Takip adreslerinde yerel ağ hedefleri ve standart dışı portlar engellenir.
+- Üye ve duyuru API'leri `Authorization: Bearer <ADMIN_TOKEN>` ile korunur.
+- Yayınlama yalnızca sohbet komutu ve açık onaydan sonra gerçekleşir; arka plan site e-postaları devre dışıdır.
 - SMTP ayarları olmadan e-posta gönderilmez. Gerçek gönderimi doğrulamak için kendi Gmail hesabında uygulama şifresi ayarlayıp yayımlanmış sunucudan test et.
 - Mini sohbet yanıtları kural tabanlıdır; gerçek bir büyük dil modeli değildir.
