@@ -43,14 +43,14 @@ jobs:
       - name: Set up Android SDK
         uses: android-actions/setup-android@v4
       - name: Install Android SDK platform and build tools
-        run: sdkmanager "platforms;android-36" "build-tools;36.0.0"
+        run: sdkmanager "platforms;android-37" "build-tools;36.0.0"
       - name: Install Node dependencies
         run: npm ci
       - name: Prepare web app
         run: npm run prepare:web
       - name: Generate Android project
         run: npx cap add android
-      - name: Align SDK with installed Android 36 platform
+      - name: Set Android compile/target SDK versions
         run: node scripts/prepare-android.js
       - name: Sync Capacitor app
         run: npx cap sync android
