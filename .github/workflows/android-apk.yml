@@ -77,7 +77,7 @@ jobs:
           print(f'::error title=Gradle build failure details::{details}')
           PY
       - name: Upload APK artifact
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v6
         with:
           name: mini-sohbet-yz-debug-apk
           path: android/app/build/outputs/apk/debug/app-debug.apk

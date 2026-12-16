@@ -6,4 +6,12 @@ const output = path.join(root, 'www');
 fs.rmSync(output, { recursive: true, force: true });
 fs.mkdirSync(output, { recursive: true });
 fs.copyFileSync(path.join(root, 'index.html'), path.join(output, 'index.html'));
+require('esbuild').buildSync({
+  entryPoints: [path.join(__dirname, 'native-browser.js')],
+  bundle: true,
+  platform: 'browser',
+  format: 'iife',
+  target: ['es2020'],
+  outfile: path.join(output, 'native-browser.js'),
+});
 console.log('Prepared bundled Mini Sohbet YZ web assets in www/.');

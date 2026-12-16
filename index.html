@@ -171,8 +171,8 @@
     .admin-section h3 { margin: 0 0 9px; font-size: 14px; }
     .admin-note { margin: 8px 0 0; color: var(--muted); font-size: 11px; line-height: 1.55; }
     .admin-form { display: flex; gap: 8px; align-items: center; }
-    .admin-form.member-form, .admin-form.watch-form { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
-    .member-form #member-group, .watch-form #watch-url { grid-column: 1 / -1; }
+    .admin-form.member-form { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+    .member-form #member-group { grid-column: 1 / -1; }
     .admin-input, .admin-textarea {
       min-width: 0; flex: 1; border: 1px solid #383838; border-radius: 12px;
       background: #090909; color: var(--text); padding: 11px 12px; font: inherit; font-size: 13px;
@@ -235,7 +235,7 @@
   <main class="app" aria-label="Mini Sohbet YZ">
     <header class="topbar">
       <div class="brand-mark" aria-hidden="true">YZ</div>
-      <div class="brand-copy"><h1>Mini Sohbet YZ</h1><p>Türkçe sohbet · E-posta ve site takibi</p></div>
+      <div class="brand-copy"><h1>Mini Sohbet YZ</h1><p>Türkçe sohbet · Üyelere duyuru</p></div>
       <div class="top-actions">
         <button class="icon-button" id="new-chat" type="button" aria-label="Yeni sohbet" title="Yeni sohbet">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
@@ -243,7 +243,7 @@
         <button class="icon-button" id="clear-chat" type="button" aria-label="Sohbeti temizle" title="Sohbeti temizle">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M10 11v6m4-6v6M5 7l1 13h12l1-13M9 7V4h6v3"/></svg>
         </button>
-        <button class="icon-button" id="email-admin-open" type="button" aria-label="E-posta ve site takibi" title="E-posta ve site takibi">
+        <button class="icon-button" id="email-admin-open" type="button" aria-label="Üye listesini yönet" title="Üye listesini yönet">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6h16v12H4zM4 7l8 6 8-6"/><path d="M18 3v4M16 5h4"/></svg>
         </button>
       </div>
@@ -253,7 +253,7 @@
       <div class="intro" id="intro">
         <div class="intro-mark" aria-hidden="true">YZ</div>
         <h2>Selam, sohbete başlayalım.</h2>
-        <p>Bir şey sorabilir, aklındaki konuyu anlatabilir ya da aşağıdaki önerilerden birini seçebilirsin.</p>
+        <p>Duyuru göndermek için üye ekle, ardından sohbete <strong>Yayınla: duyuru metnin</strong> yaz ve gönderimi onayla.</p>
         <div class="suggestions" aria-label="Sohbet önerileri">
           <button type="button" class="suggestion">Bana kısa bir şaka yap</button>
           <button type="button" class="suggestion">Bir bilmece sor</button>
@@ -270,12 +270,12 @@
         </button>
       </form>
       <div class="composer-meta"><span>Enter ile gönder · Shift + Enter ile yeni satır</span><span class="word-count" id="word-count">0 / 15.000 kelime</span></div>
-      <p class="notice">Mini Sohbet YZ hazır yanıtlarla çalışır; önemli bilgileri ayrıca doğrula.</p>
+      <p class="notice">Duyuru: <strong>Yayınla: metin</strong> yaz, alıcıları kontrol edip onayla. Otomatik gönderim için backend bağlantısı gerekir.</p>
     </div>
     <div class="admin-overlay" id="admin-overlay" hidden>
       <section class="admin-panel" role="dialog" aria-modal="true" aria-labelledby="admin-title">
         <div class="admin-heading">
-          <div><h2 id="admin-title">E-posta ve site takibi</h2><p>Üye listesini yönet, web sayfalarını izle ve duyuru gönder.</p></div>
+          <div><h2 id="admin-title">Üyeler ve duyurular</h2><p>Üye ekle; sohbete duyurunu yazıp onayla, e-posta olarak gönderelim.</p></div>
           <button class="icon-button" id="email-admin-close" type="button" aria-label="Yönetimi kapat">✕</button>
         </div>
         <div class="admin-locked" id="admin-locked">
@@ -286,12 +286,38 @@
           </form>
           <form class="admin-form" id="admin-login-form">
             <input class="admin-input" id="admin-token" type="password" autocomplete="current-password" placeholder="Yönetici anahtarı" aria-label="Yönetici anahtarı" required>
-            <button class="admin-button" type="submit">Bağlan</button>
+            <button class="admin-button" type="submit">Backend'e bağlan</button>
           </form>
-          <p class="admin-note">Önce backend HTTPS adresini kaydet (Pages/Android için). GitHub Pages yalnızca arayüzü barındırır; e-posta ve takip için ayrı bir Python API sunucusu gerekir. Gmail SMTP uygulama şifresini bu sayfaya yazma. Sunucu secret'larına <code>GMAIL_USER</code>, <code>GMAIL_APP_PASSWORD</code>, <code>APP_PUBLIC_URL</code> ve <code>ADMIN_TOKEN</code> ekle.</p>
+          <button class="admin-button secondary" id="local-mode-start" type="button" style="width:100%;margin-top:8px">Hostsuz, bu cihazda kullan</button>
+          <p class="admin-note">Hostsuz modda kişiler yalnızca bu cihazda saklanır; duyuru e-posta uygulamasında BCC taslağı açar. Mail asistanı ve otomatik duyuru için backend gerekir; model ve Gmail anahtarlarını yalnızca backend secret’larında tut, HTML/APK’ya yazma.</p>
         </div>
         <div class="admin-console" id="admin-console" hidden>
           <div class="admin-status" id="server-status">Sunucu durumu yükleniyor…</div>
+          <div id="model-key-settings">
+            <form class="admin-form" id="model-key-form" style="margin-top:8px">
+              <input class="admin-input" id="model-api-key" type="password" autocomplete="off" maxlength="500" placeholder="Model API anahtarı (isteğe bağlı)" aria-label="Model API anahtarı">
+              <button class="admin-button secondary" type="submit">Bu oturumda kullan</button>
+            </form>
+            <p class="admin-note">Anahtar kaydedilmez; yalnızca bu oturum belleğinde tutulur ve backend’e iletilir. Boş gönderirsen oturum anahtarı temizlenir. Daha güvenlisi, backend secret’ına eklemektir.</p>
+          </div>
+          <section class="admin-section" id="google-settings">
+            <h3>Google hesabı · Gmail ve Drive</h3>
+            <p class="admin-note">Gmail API ile üyelere gönderir, Drive’a gönderi arşivler. Google Docs, Sheets, Slides veya metin dosyasını URL/kimlikle içeri al; sohbetten bu belgeyi kullanarak taslak iste. Arşiv, gönderimden sonra otomatik oluşur.</p>
+            <div class="admin-form" style="margin-top:8px;flex-wrap:wrap">
+              <button class="admin-button" id="google-connect" type="button">Google hesabını bağla</button>
+              <button class="admin-button secondary" id="google-status-refresh" type="button">Durumu yenile</button>
+              <button class="admin-button secondary" id="google-disconnect" type="button" hidden>Bağlantıyı kaldır</button>
+            </div>
+            <p class="admin-note" id="google-account-status">Google hesabı bağlı değil.</p>
+            <form class="admin-form" id="drive-file-form" style="margin-top:8px">
+              <input class="admin-input" id="drive-file-ref" type="text" maxlength="500" placeholder="Google Drive belge bağlantısı veya ID" aria-label="Drive belge bağlantısı veya kimliği">
+              <button class="admin-button secondary" type="submit">Belgeyi al</button>
+            </form>
+            <div class="admin-form" style="margin-top:6px;flex-wrap:wrap">
+              <p class="admin-note" id="drive-file-status">İçe alınan metin yalnızca bu sohbet oturumunda tutulur.</p>
+              <button class="admin-button secondary" id="drive-clear" type="button">Belge bağlamını temizle</button>
+            </div>
+          </section>
           <section class="admin-section">
             <h3>E-posta üyeleri</h3>
             <form class="admin-form member-form" id="member-form">
@@ -303,25 +329,7 @@
             <p class="admin-note">Yalnızca bildirim almayı kabul etmiş kişileri ekle. Her e-postada abonelikten çıkış bağlantısı bulunur.</p>
             <div class="admin-list" id="member-list"></div>
           </section>
-          <section class="admin-section">
-            <h3>Otomatik site takibi</h3>
-            <form class="admin-form watch-form" id="watch-form">
-              <input class="admin-input" id="watch-url" type="url" placeholder="https://hotstudio.itch.io" aria-label="Takip edilecek web adresi" required>
-              <select class="admin-input" id="watch-group" aria-label="Bildirim alacak klasör"><option value="">Tüm klasörler</option></select>
-              <button class="admin-button" type="submit">Takibe al</button>
-            </form>
-            <p class="admin-note">Sayfalar 15 dakikada bir kontrol edilir. İlk kontrol başlangıç durumunu kaydeder; sonraki metin değişikliklerinde üyelere e-posta gider.</p>
-            <div class="admin-list" id="watch-list"></div>
-          </section>
-          <section class="admin-section">
-            <h3>Şimdi duyuru gönder</h3>
-            <form id="announce-form">
-              <input class="admin-input" id="announce-url" type="url" placeholder="https://hotstudio.itch.io" aria-label="Duyuru bağlantısı" required>
-              <select class="admin-input" id="announce-group" aria-label="Duyuru alacak klasör" style="margin-top:8px"><option value="">Tüm klasörler</option></select>
-              <textarea class="admin-textarea" id="announce-message" maxlength="2000" placeholder="Duyuru mesajı (isteğe bağlı)" aria-label="Duyuru mesajı"></textarea>
-              <button class="admin-button" type="submit" style="margin-top:8px;width:100%">Üyelere e-posta gönder</button>
-            </form>
-          </section>
+          <p class="admin-note">Duyuru göndermek için sohbet alanına <strong>Yayınla: duyuru metnin</strong> yaz. Göndermeden önce onay istenir. Otomatik e-posta için backend gerekir; Gmail şifresi APK'ya yazılmaz.</p>
           <button class="admin-button secondary" id="admin-logout" type="button">Oturumu kapat</button>
         </div>
       </section>
@@ -329,6 +337,7 @@
     <div class="toast" id="toast" role="status" aria-live="polite"></div>
   </main>
 
+  <script src="./native-browser.js"></script>
   <script>
     (() => {
       'use strict';
@@ -482,8 +491,15 @@
       const adminConsole = document.getElementById('admin-console');
       const adminStatus = document.getElementById('server-status');
       let adminToken = '';
+      let sessionModelApiKey = '';
+      let driveSourceText = '';
+      let driveSourceName = '';
       let cachedMembers = [];
       const API_BASE_STORAGE_KEY = 'mini-sohbet-yz-api-base';
+      const LOCAL_MODE_KEY = 'mini-sohbet-yz-local-mode';
+      const LOCAL_MEMBERS_KEY = 'mini-sohbet-yz-local-members';
+      let localMode = false;
+      try { localMode = localStorage.getItem(LOCAL_MODE_KEY) === 'true'; } catch (_) { /* Local mode can still be enabled for this session. */ }
       let apiBaseOverride = document.querySelector('meta[name="api-base-url"]')?.content.trim().replace(/\/+$/, '') || '';
       try { apiBaseOverride = localStorage.getItem(API_BASE_STORAGE_KEY) || apiBaseOverride; } catch (_) { /* Storage is optional. */ }
 
@@ -499,30 +515,71 @@
         }
         return data;
       }
+      function readLocalList(key) {
+        try {
+          const value = JSON.parse(localStorage.getItem(key) || '[]');
+          return Array.isArray(value) ? value : [];
+        } catch (_) { return []; }
+      }
+      function writeLocalList(key, value) {
+        try { localStorage.setItem(key, JSON.stringify(value)); return true; }
+        catch (_) { showToast('Cihaz depolaması kullanılamıyor.'); return false; }
+      }
+      function refreshLocalAdmin() {
+        cachedMembers = readLocalList(LOCAL_MEMBERS_KEY);
+        adminLocked.hidden = true; adminConsole.hidden = false;
+        document.getElementById('model-key-settings').hidden = true;
+        document.getElementById('google-settings').hidden = true;
+        adminMessage(`Yerel mod · ${cachedMembers.length} kişi · veriler sadece bu cihazda`, false);
+        renderMembers(cachedMembers);
+      }
+      function activateLocalMode() {
+        localMode = true; adminToken = '';
+        try { localStorage.setItem(LOCAL_MODE_KEY, 'true'); } catch (_) { /* Session mode remains active. */ }
+        refreshLocalAdmin();
+      }
+      function draftLocalEmail(message) {
+        const contacts = readLocalList(LOCAL_MEMBERS_KEY);
+        if (!contacts.length) return { error: 'Önce hostsuz moda kişi ekle.' };
+        if (contacts.length > 50) return { error: 'E-posta taslağına en fazla 50 alıcı eklenebilir.' };
+        const firstLine = message.split(/\r?\n/)[0].trim();
+        const subject = `Duyuru: ${(firstLine || 'Mini Sohbet YZ').slice(0, 70)}`;
+        const body = `${message}\n\nBu ileti e-posta uygulamasında taslak olarak açıldı; göndermeden önce kontrol et.`;
+        const bcc = contacts.map(contact => contact.email).join(',');
+        window.location.href = `mailto:?bcc=${encodeURIComponent(bcc)}&subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
+        return { opened: true, count: contacts.length };
+      }
       function adminMessage(message, isError = false) {
         adminStatus.textContent = message;
         adminStatus.classList.toggle('error', isError);
         adminStatus.classList.toggle('good', !isError);
       }
+      function updateGoogleStatus(status) {
+        const label = document.getElementById('google-account-status');
+        const connect = document.getElementById('google-connect');
+        const disconnect = document.getElementById('google-disconnect');
+        const driveInput = document.getElementById('drive-file-ref');
+        label.textContent = status.google_connected ? `Google hesabı bağlı: ${status.google_email || 'hesap doğrulandı'} · Gmail ve Drive erişimi etkin.` : status.google_oauth_configured ? 'Google hesabı bağlanmadı; bağla düğmesiyle yetki ver.' : 'Backend’de Google OAuth ayarları eksik.';
+        connect.disabled = !status.google_oauth_configured || Boolean(status.google_connected);
+        connect.textContent = status.google_connected ? 'Google hesabı bağlı' : 'Google hesabını bağla';
+        disconnect.hidden = !status.google_connected;
+        driveInput.disabled = !status.google_connected;
+        document.querySelector('#drive-file-form button').disabled = !status.google_connected;
+      }
       async function refreshAdmin() {
-        const [status, memberData, watchData] = await Promise.all([
-          adminApi('/api/status'), adminApi('/api/members'), adminApi('/api/watches')
+        if (localMode) { refreshLocalAdmin(); return; }
+        const [status, memberData] = await Promise.all([
+          adminApi('/api/status'), adminApi('/api/members')
         ]);
         adminLocked.hidden = true; adminConsole.hidden = false;
-        adminMessage(`Sunucu bağlı · ${status.member_count} üye · ${status.watch_count} takip adresi · ${Math.round(status.poll_seconds / 60)} dakikada bir kontrol`, !status.smtp_configured);
-        if (!status.smtp_configured) adminMessage('Yönetim bağlı; Gmail SMTP hazır değil. Sunucudaki gizli ortam değişkenlerini kontrol et.', true);
+        document.getElementById('model-key-settings').hidden = false;
+        document.getElementById('google-settings').hidden = false;
+        updateGoogleStatus(status);
+        const modelReady = status.model_configured || Boolean(sessionModelApiKey);
+        const mailReady = status.google_connected;
+        adminMessage(`Sunucu bağlı · ${status.member_count} üye · AI modeli ${modelReady ? 'hazır' : 'yapılandırılmamış'} · ${status.google_connected ? 'Gmail API ve Drive bağlı' : 'Google hesabı bağlanmalı'}`, !mailReady || !modelReady);
         cachedMembers = memberData.members;
-        updateGroupSelects(cachedMembers);
-        renderMembers(cachedMembers); renderWatches(watchData.watches);
-      }
-      function updateGroupSelects(members) {
-        const groups = [...new Set(members.map(member => member.group_name).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'tr'));
-        for (const id of ['watch-group', 'announce-group']) {
-          const select = document.getElementById(id); const previous = select.value;
-          select.replaceChildren(new Option('Tüm klasörler', ''));
-          groups.forEach(group => select.add(new Option(group, group)));
-          if (groups.includes(previous)) select.value = previous;
-        }
+        renderMembers(cachedMembers);
       }
       function renderMembers(members) {
         const list = document.getElementById('member-list'); list.replaceChildren();
@@ -544,72 +601,100 @@
             const remove = document.createElement('button'); remove.type = 'button'; remove.textContent = 'Kaldır';
             remove.addEventListener('click', async () => {
               if (!window.confirm(`${member.name} (${member.email}) kişisini “${folder}” klasöründen kaldırılsın mı?`)) return;
-              try { await adminApi(`/api/members/${member.id}`, { method: 'DELETE' }); await refreshAdmin(); }
-              catch (error) { adminMessage(error.message, true); }
+            try {
+              if (localMode) writeLocalList(LOCAL_MEMBERS_KEY, readLocalList(LOCAL_MEMBERS_KEY).filter(item => item.id !== member.id));
+              else await adminApi(`/api/members/${member.id}`, { method: 'DELETE' });
+              await refreshAdmin();
+            } catch (error) { adminMessage(error.message, true); }
             });
             row.append(copy, remove); list.appendChild(row);
           }
         }
       }
-      function renderWatches(watches) {
-        const list = document.getElementById('watch-list'); list.replaceChildren();
-        if (!watches.length) { const empty = document.createElement('div'); empty.className = 'admin-note'; empty.textContent = 'Henüz takip edilen site yok.'; list.appendChild(empty); return; }
-        for (const watch of watches) {
-          const row = document.createElement('div'); row.className = 'admin-list-item';
-          const copy = document.createElement('span'); copy.className = 'item-copy'; copy.textContent = watch.url;
-          const status = watch.last_error ? `Hata: ${watch.last_error}` : watch.checked_at ? `Son kontrol: ${new Date(watch.checked_at).toLocaleString('tr-TR')}` : 'İlk kontrol bekleniyor';
-          const details = document.createElement('small'); details.textContent = `${watch.group_name ? `Klasör: ${watch.group_name} · ` : 'Tüm klasörler · '}${status}`;
-          copy.appendChild(details);
-          const remove = document.createElement('button'); remove.type = 'button'; remove.textContent = 'Kaldır';
-          remove.addEventListener('click', async () => {
-            if (!window.confirm(`${watch.url} takibini kaldırayım mı?`)) return;
-            try { await adminApi(`/api/watches/${watch.id}`, { method: 'DELETE' }); await refreshAdmin(); }
-            catch (error) { adminMessage(error.message, true); }
-          });
-          row.append(copy, remove); list.appendChild(row);
-        }
+      function openAdmin() {
+        adminOverlay.hidden = false;
+        if (localMode) { refreshLocalAdmin(); document.getElementById('member-name').focus(); }
+        else document.getElementById('admin-token').focus();
       }
-      function openAdmin() { adminOverlay.hidden = false; document.getElementById('admin-token').focus(); }
       function closeAdmin() { adminOverlay.hidden = true; }
-      function commandUrl(text) {
-        const match = text.match(/(?:https?:\/\/)?(?:[a-z0-9](?:[a-z0-9-]*[a-z0-9])?\.)+[a-z]{2,}(?:\/[^\s]*)?/i);
-        return match ? match[0].replace(/[),.!?]+$/g, '') : null;
-      }
-      function commandGroup(text) {
-        const match = text.match(/(?:klasör|grup)\s*[:=]\s*([\p{L}\p{N}_ -]{1,80})$/iu);
-        return match ? match[1].trim() : '';
-      }
       async function handleEmailCommand(text) {
-        const url = commandUrl(text);
-        if (!url || !/(güncelle|takip|izle|duyuru)/i.test(text)) return null;
-        if (!adminToken) {
+        const match = text.match(/^\s*(?:yayınla|duyuru gönder|üyelere\s+(?:mail|e-?posta)\s+gönder)\s*[:\-]\s*([\s\S]+?)\s*$/iu);
+        if (!match) return null;
+        const message = match[1].trim();
+        if (!message) return 'Yayınlanacak duyuru metnini “Yayınla: ...” şeklinde yaz.';
+        if (message.length > 2000) return 'Duyuru metni en fazla 2000 karakter olabilir.';
+        if (!localMode && !adminToken) {
           openAdmin();
-          return 'E-posta yönetimini önce anahtarla açmalısın. Üstteki e-posta simgesine dokunup yönetici anahtarını gir.';
+          return 'Duyuru göndermek için önce yönetim panelinden backend’e bağlan. Üyelerini ekledikten sonra “Yayınla: duyuru metni” yaz.';
         }
-        const wantsWatch = /\b(takibe al|takip et|izle)\b/i.test(text);
-        const wantsBroadcast = /güncellemesini bildir|güncellemeyi bildir|üyelere bildir|duyuru gönder/i.test(text);
-        const groupName = commandGroup(text);
         try {
-          if (wantsWatch) {
-            const result = await adminApi('/api/watches', { method: 'POST', body: JSON.stringify({ url, group_name: groupName }) });
-            const target = groupName ? `“${groupName}” klasörüne` : 'tüm klasörlere';
-            return `${result.url} otomatik takibe alındı. Değişiklik bulununca ${target} e-posta gönderilecek.`;
+          const localMembers = localMode ? readLocalList(LOCAL_MEMBERS_KEY) : null;
+          const serverStatus = localMode ? null : await adminApi('/api/status');
+          if (!localMode && !serverStatus.google_connected) return 'Duyuru göndermeden önce yönetim panelinden Google hesabını OAuth ile bağla.';
+          const memberCount = localMode ? localMembers.length : serverStatus.member_count;
+          if (!memberCount) return 'Üye listesi boş. Önce yönetim panelinden e-posta üyelerini ekle.';
+          const preview = message.length > 180 ? `${message.slice(0, 177)}…` : message;
+          const destination = localMode ? 'e-posta uygulamasında taslak olarak açılsın' : 'tüm üyelere e-posta gönderilsin';
+          if (!window.confirm(`Bu duyuru ${memberCount} üyeye ${destination} mı?\n\n${preview}`)) return 'Duyuru gönderilmedi.';
+          if (localMode) {
+            const result = draftLocalEmail(message);
+            if (result.error) return result.error;
+            return `BCC taslağı ${result.count} alıcıyla açıldı. E-posta uygulamasında kontrol edip Gönder’e bas.`;
           }
-          if (wantsBroadcast) {
-            const status = await adminApi('/api/status');
-            const targetMembers = groupName ? cachedMembers.filter(member => member.group_name === groupName) : cachedMembers;
-            const target = groupName ? `“${groupName}” klasöründeki ${targetMembers.length} kişiye` : `${status.member_count} üyeye`;
-            if (!window.confirm(`${url} duyurusu ${target} e-posta olarak gönderilsin mi?`)) return 'Duyuru gönderilmedi.';
-            const result = await adminApi('/api/announce', { method: 'POST', body: JSON.stringify({ url, message: '', group_name: groupName }) });
-            return `Duyuru gönderildi. ${result.sent} kişiye e-posta ulaştırıldı.`;
-          }
-        } catch (error) { return `E-posta işlemi tamamlanamadı: ${error.message}`; }
+          const result = await adminApi('/api/broadcast', { method: 'POST', body: JSON.stringify({ message }) });
+          if (result.failed) return `${result.sent} üyeye gönderildi; ${result.failed} ileti gönderilemedi. Drive arşivi ${result.archived ? 'oluşturuldu' : 'oluşturulamadı'}.`;
+          return result.archived ? `Duyuru ${result.sent} üyeye Gmail API ile gönderildi ve Drive’a arşivlendi.` : `Duyuru ${result.sent} üyeye Gmail API ile gönderildi; Drive arşivi oluşmadı: ${result.archive_error || 'Google Drive bağlantısını kontrol et.'}`;
+        } catch (error) { return `Duyuru gönderilemedi: ${error.message}`; }
+      }
+      function offlineMailAnswer(text) {
+        const query = normalize(text);
+        if (/\b(smtp)\b/.test(query)) return 'SMTP, e-posta göndermek için kullanılan aktarım protokolüdür. Gelen postayı okumaz; Gmail gibi hizmetlerde gönderim genellikle TLS ile 465 veya STARTTLS ile 587 portundan yapılır. Bu uygulamanın Gmail bilgileri sadece backend’de tutulur.';
+        if (/\b(imap)\b/.test(query)) return 'IMAP, e-postaları sunucuda tutup telefon ve bilgisayar gibi birden fazla cihazda eşitleyerek okumaya yarar. Mesaj klasörleri ve okundu bilgisi de senkronize edilir.';
+        if (/\b(pop3)\b/.test(query)) return 'POP3, postaları sunucudan bir cihaza indirmek için kullanılan eski bir alma protokolüdür. Cihazlar arası eşitleme için genellikle IMAP daha uygundur.';
+        if (/\b(bcc|gizli kopya)\b/.test(query)) return 'BCC (gizli kopya), alıcı adreslerini diğer alıcılardan saklar. Bu uygulama duyuruları zaten kişilere ayrı ayrı yollar; üyeler birbirlerinin adreslerini görmez.';
+        if (/\b(cc|bilgi kopyası)\b/.test(query)) return 'CC (bilgi kopyası) alanındaki adresler tüm alıcılara görünür. Adreslerin gizli kalması gerekiyorsa BCC kullan; toplu gönderimde izin ve gizlilik kurallarına uy.';
+        if (/spf|dkim|dmarc/.test(query)) return 'SPF, DKIM ve DMARC alan adı sahipliğini doğrulamaya ve sahte göndericiliği azaltmaya yarayan DNS tabanlı e-posta kontrolleridir. SPF hangi sunucuların gönderebileceğini, DKIM iletiyi imzalamayı, DMARC ise doğrulama başarısız olunca uygulanacak politikayı tanımlar.';
+        if (/oltalama|phishing|sahte e-?posta/.test(query)) return 'Şüpheli iletide gönderen adresini dikkatle kontrol et; beklenmeyen bağlantılara tıklama, ekleri açma ve şifre ya da doğrulama kodu paylaşma. Kurumun sitesine bağlantıdan değil, adresi kendin yazarak git.';
+        if (/spam|istenmeyen/.test(query)) return 'Spam, istenmeyen veya toplu iletilerdir. Şüpheli gönderene yanıt verme; güvenli olduğundan eminsen spam olarak işaretle veya abonelikten çık. Tanımadığın iletideki “abonelikten çık” bağlantısına tıklamak riskli olabilir.';
+        if (/uygulama şifresi|app password|gmail şifresi/.test(query)) return 'Gmail uygulama şifresi, iki adımlı doğrulama açık hesaplarda belirli uygulamalara verilen ayrı bir paroladır. Normal hesap şifreni kullanma; uygulama şifresini yalnızca güvenli backend secret alanına koy, HTML/APK’ya veya sohbete yazma.';
+        if (/ek dosya|dosya ek|attachment/.test(query)) return 'E-posta eki göndermeden önce doğru dosyayı seçtiğini ve alıcının bu dosyayı görmeye yetkili olduğunu kontrol et. Büyük dosyalar için güvenli bir paylaşım bağlantısı kullan; hassas veriyi şifrele.';
+        if (/imza|signature/.test(query)) return 'E-posta imzası, iletinin sonuna otomatik eklenen ad, görev ve iletişim bilgileridir. Kısa tut; kurum adına yazıyorsan onaylı unvan ve bağlantıları kullan.';
+        if (/yanıtla|tümünü yanıtla|reply all/.test(query)) return '“Tümünü yanıtla” iletideki herkese cevap verir. Yalnızca gönderenin bilmesi gereken bilgileri tüm alıcılara açmamak için önce Kime ve CC alanlarını kontrol et.';
+        if (/teslim edilmedi|geri döndü|bounce|mail gitmiyor/.test(query)) return 'İleti geri döndüyse hata kodunu oku: 5xx genellikle kalıcı adres/politika hatası, 4xx ise geçici sorundur. Adresi doğrula, gönderici alan adının SPF/DKIM/DMARC ayarlarını ve SMTP loglarını kontrol et.';
+        if (/konu satırı|subject/.test(query)) return 'Konu satırını kısa, özgül ve iletiyle uyumlu yaz. Yanıltıcı “Re:” kullanma; duyuruda alıcının ne olduğunu ilk bakışta anlamasını sağla.';
+        if (/unsubscribe|abonelikten çık/.test(query)) return 'Toplu e-postada kolay ve çalışan bir abonelikten çıkış seçeneği sun. Bu uygulama sunucudan gönderilen iletilere kişiye özel çıkış bağlantısı ekler.';
         return null;
+      }
+      function isMailRelated(text) {
+        return /\b(mail|e-?posta|gmail|smtp|imap|pop3|bcc|cc|dmarc|dkim|spf|spam|phishing|oltalama|ek dosya|abonelikten çık|giden kutusu|gelen kutusu|mail taslağı)\b/i.test(normalize(text));
+      }
+      async function handleMailQuestion(text) {
+        const rows = [...chat.querySelectorAll('.message-row')].filter(row => row.id !== 'typing-indicator');
+        const priorRows = rows.slice(0, -1);
+        const hasMailContext = priorRows.slice(-6).some(row => isMailRelated(row.querySelector('.bubble')?.textContent || ''));
+        if (!isMailRelated(text) && !hasMailContext) return null;
+        if (!adminToken || localMode) {
+          if (!localMode) openAdmin();
+          const localAnswer = offlineMailAnswer(text);
+          if (localAnswer) return `${localAnswer}\n\nDaha kapsamlı model yanıtı için yönetim panelinden backend’e bağlan.`;
+          return 'Mail konusunda AI modeliyle yanıt ve taslak hazırlamak için yönetim panelinden model API’si yapılandırılmış backend’e bağlan. Hostsuz modda yalnızca temel hazır bilgiler bulunur.';
+        }
+        try {
+          const history = priorRows.map(row => ({
+            role: row.classList.contains('user-row') ? 'user' : 'model',
+            text: row.querySelector('.bubble')?.textContent.trim() || ''
+          })).filter(item => isMailRelated(item.text)).slice(-6);
+          const result = await adminApi('/api/mail-help', { method: 'POST', body: JSON.stringify({ question: text, history, ...(sessionModelApiKey ? { api_key: sessionModelApiKey } : {}), ...(driveSourceText ? { drive_context: driveSourceText, drive_name: driveSourceName } : {}) }) });
+          return result.answer;
+        } catch (error) {
+          const localAnswer = offlineMailAnswer(text);
+          return localAnswer ? `${localAnswer}\n\nModel bağlantı hatası: ${error.message}` : `Model yanıt veremedi: ${error.message}`;
+        }
       }
       function clearConversation() {
         chat.innerHTML = '';
         const freshIntro = document.createElement('div');
-        freshIntro.className = 'intro'; freshIntro.innerHTML = '<div class="intro-mark" aria-hidden="true">YZ</div><h2>Selam, sohbete başlayalım.</h2><p>Bir şey sorabilir, aklındaki konuyu anlatabilir ya da mesajını aşağıya yazabilirsin.</p>';
+        freshIntro.className = 'intro'; freshIntro.innerHTML = '<div class="intro-mark" aria-hidden="true">YZ</div><h2>Selam, sohbete başlayalım.</h2><p>Duyuru göndermek için üye ekle, ardından <strong>Yayınla: duyuru metnin</strong> yaz ve gönderimi onayla.</p>';
         chat.appendChild(freshIntro);
         try { localStorage.removeItem(STORAGE_KEY); } catch (_) { /* Depolama isteğe bağlıdır. */ }
         showToast('Sohbet temizlendi'); input.focus();
@@ -662,8 +747,9 @@
         replying = true; updateCount(); typingIndicator();
         window.setTimeout(async () => {
           document.getElementById('typing-indicator')?.remove();
-          const commandReply = await handleEmailCommand(trimmed);
-          addMessage(commandReply ?? replyTo(trimmed), 'bot'); replying = false; updateCount(); input.focus();
+          let botReply = await handleEmailCommand(trimmed);
+          if (botReply === null) botReply = await handleMailQuestion(trimmed);
+          addMessage(botReply ?? replyTo(trimmed), 'bot'); replying = false; updateCount(); input.focus();
         }, 450);
       }
 
@@ -696,6 +782,61 @@
           showToast(apiBaseOverride ? 'API adresi kaydedildi' : 'Sayfanın varsayılan API adresi kullanılacak');
         } catch (error) { showToast(error.message || 'Geçerli bir API adresi gir.'); }
       });
+      document.getElementById('local-mode-start').addEventListener('click', activateLocalMode);
+      document.getElementById('google-connect').addEventListener('click', async () => {
+        try {
+          const result = await adminApi('/api/google/auth-url', { method: 'POST', body: '{}' });
+          if (!window.openAuthInBrowser) throw new Error('Güvenli tarayıcı açılamadı.');
+          await window.openAuthInBrowser(result.authorization_url);
+          document.getElementById('google-account-status').textContent = 'Google girişini tamamla, sonra uygulamaya dön. Bağlantı durumu otomatik yenilenecek.';
+          let attempts = 0;
+          const poll = window.setInterval(async () => {
+            attempts += 1;
+            try {
+              const status = await adminApi('/api/status');
+              updateGoogleStatus(status);
+              if (status.google_connected || attempts >= 60) {
+                window.clearInterval(poll);
+                if (status.google_connected) await refreshAdmin();
+              }
+            } catch (_) { if (attempts >= 60) window.clearInterval(poll); }
+          }, 3000);
+        } catch (error) { adminMessage(error.message, true); }
+      });
+      document.getElementById('google-status-refresh').addEventListener('click', async () => {
+        try { await refreshAdmin(); }
+        catch (error) { adminMessage(error.message, true); }
+      });
+      document.getElementById('google-disconnect').addEventListener('click', async () => {
+        if (!window.confirm('Google hesabının Gmail ve Drive bağlantısını kaldırayım mı?')) return;
+        try {
+          const result = await adminApi('/api/google/disconnect', { method: 'POST', body: '{}' });
+          driveSourceText = ''; driveSourceName = '';
+          document.getElementById('drive-file-status').textContent = 'Drive belgesi seçilmedi.';
+          await refreshAdmin();
+          if (!result.revoked) adminMessage('Uygulamadaki Google erişimi silindi; Google tarafındaki izni Google Hesabı güvenlik ayarlarından kaldırman gerekebilir.', true);
+        } catch (error) { adminMessage(error.message, true); }
+      });
+      document.getElementById('drive-clear').addEventListener('click', () => {
+        driveSourceText = ''; driveSourceName = '';
+        document.getElementById('drive-file-status').textContent = 'Drive belgesi seçilmedi; belge metni uygulama belleğinden temizlendi.';
+      });
+      document.getElementById('drive-file-form').addEventListener('submit', async event => {
+        event.preventDefault();
+        const status = document.getElementById('drive-file-status');
+        status.textContent = 'Drive belgesi okunuyor…';
+        try {
+          const result = await adminApi('/api/google/drive/read', { method: 'POST', body: JSON.stringify({ file_id: document.getElementById('drive-file-ref').value.trim() }) });
+          driveSourceText = result.text; driveSourceName = result.name;
+          status.textContent = `“${result.name}” yüklendi (${result.text.length} karakter). Sohbette bu belgeyi kullanarak mail taslağı isteyebilirsin.`;
+        } catch (error) { status.textContent = error.message; }
+      });
+      document.getElementById('model-key-form').addEventListener('submit', event => {
+        event.preventDefault();
+        sessionModelApiKey = document.getElementById('model-api-key').value.trim();
+        document.getElementById('model-api-key').value = '';
+        adminMessage(sessionModelApiKey ? 'Model API anahtarı bu oturum için belleğe alındı; uygulama kapanınca silinir.' : 'Oturum anahtarı temizlendi; varsa backend secret anahtarı kullanılacak.', false);
+      });
       document.getElementById('admin-login-form').addEventListener('submit', async event => {
         event.preventDefault();
         adminToken = document.getElementById('admin-token').value.trim();
@@ -707,36 +848,27 @@
         }
       });
       document.getElementById('admin-logout').addEventListener('click', () => {
-        adminToken = ''; document.getElementById('admin-token').value = '';
+        adminToken = ''; sessionModelApiKey = ''; driveSourceText = ''; driveSourceName = ''; localMode = false; document.getElementById('admin-token').value = '';
+        try { localStorage.removeItem(LOCAL_MODE_KEY); } catch (_) { /* Optional. */ }
         adminConsole.hidden = true; adminLocked.hidden = false;
-        const notice = adminLocked.querySelector('.admin-status'); notice.textContent = 'Oturum kapatıldı. Yönetici anahtarını girerek yeniden bağlan.'; notice.classList.remove('error', 'good');
+        document.getElementById('google-settings').hidden = true;
+        const notice = adminLocked.querySelector('.admin-status'); notice.textContent = 'Oturum kapatıldı. Backend anahtarıyla bağlanabilir veya hostsuz modu seçebilirsin.'; notice.classList.remove('error', 'good');
       });
       document.getElementById('member-form').addEventListener('submit', async event => {
         event.preventDefault();
         const nameInput = document.getElementById('member-name'); const emailInput = document.getElementById('member-email');
         const groupInput = document.getElementById('member-group');
         try {
-          await adminApi('/api/members', { method: 'POST', body: JSON.stringify({ name: nameInput.value, email: emailInput.value, group_name: groupInput.value }) });
-          nameInput.value = ''; emailInput.value = ''; if (!groupInput.value.trim()) groupInput.value = 'Genel';
+          const contact = { id: `${Date.now()}-${Math.random()}`, name: nameInput.value.trim(), email: emailInput.value.trim().toLowerCase(), group_name: groupInput.value.trim() || 'Genel' };
+          if (localMode) {
+            const members = readLocalList(LOCAL_MEMBERS_KEY);
+            if (members.some(member => member.email.toLowerCase() === contact.email)) throw new Error('Bu e-posta zaten kayıtlı.');
+            if (!writeLocalList(LOCAL_MEMBERS_KEY, [...members, contact])) return;
+          } else {
+            await adminApi('/api/members', { method: 'POST', body: JSON.stringify(contact) });
+          }
+          nameInput.value = ''; emailInput.value = ''; groupInput.value = contact.group_name;
           await refreshAdmin();
-        } catch (error) { adminMessage(error.message, true); }
-      });
-      document.getElementById('watch-form').addEventListener('submit', async event => {
-        event.preventDefault(); const urlInput = document.getElementById('watch-url');
-        const groupName = document.getElementById('watch-group').value;
-        try { const result = await adminApi('/api/watches', { method: 'POST', body: JSON.stringify({ url: urlInput.value, group_name: groupName }) }); urlInput.value = ''; adminMessage(result.message); await refreshAdmin(); }
-        catch (error) { adminMessage(error.message, true); }
-      });
-      document.getElementById('announce-form').addEventListener('submit', async event => {
-        event.preventDefault(); const url = document.getElementById('announce-url').value.trim();
-        const message = document.getElementById('announce-message').value.trim();
-        const groupName = document.getElementById('announce-group').value;
-        const targets = groupName ? cachedMembers.filter(member => member.group_name === groupName).length : cachedMembers.length;
-        const destination = groupName ? `“${groupName}” klasöründeki ${targets} kişiye` : `${targets} üyeye`;
-        if (!window.confirm(`Bu duyuru ${destination} e-posta olarak gönderilsin mi?\\n\\n${url}`)) return;
-        try {
-          const result = await adminApi('/api/announce', { method: 'POST', body: JSON.stringify({ url, message, group_name: groupName }) });
-          adminMessage(`Duyuru ${result.sent} kişiye gönderildi.`); document.getElementById('announce-message').value = '';
         } catch (error) { adminMessage(error.message, true); }
       });
       document.querySelectorAll('.suggestion').forEach(button => button.addEventListener('click', () => sendMessage(button.textContent)));
