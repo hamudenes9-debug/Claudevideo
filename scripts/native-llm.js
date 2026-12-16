@@ -78,8 +78,16 @@ async function loadModel(onProgress = () => {}) {
 
 async function complete(messages, onToken = () => {}) {
   if (!context) throw new Error('Önce cihazdaki 3B modeli yükle.');
+  // Use Qwen2.5's ChatML template directly. The plugin's messages helper assumes
+  // chatTemplates metadata that is absent from some llama.cpp Android builds.
+  const prompt = messages.map(message => {
+    const role = ['system', 'user', 'assistant'].includes(message.role) ? message.role : 'user';
+    const content = String(message.content || '');
+    return `<|im_start|>${role}\n${content}\n<|im_end|>`;
+  }).join('\n') + '\n<|im_start|>assistant\n';
   const result = await context.completion({
-    messages,
+    prompt,
+    stop: ['<|im_end|>', '<|endoftext|>'],
     n_predict: 384,
     temperature: 0.65,
     top_p: 0.85,
