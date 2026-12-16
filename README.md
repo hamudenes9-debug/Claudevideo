@@ -78,7 +78,7 @@ gunicorn --workers 1 --threads 8 --bind 0.0.0.0:$PORT server:app
 Host panelinin **secret environment variables** bölümüne şunları ekle:
 
 - `ADMIN_TOKEN`: uzun ve rastgele bir yönetici anahtarı.
-- `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET`: Google Cloud Console’da oluşturulmuş **Web application** OAuth client bilgileri. İstemci sırrını yalnızca backend secret olarak sakla; APK’ya veya `google-services.json` içine ekleme.
+- Google OAuth client ID uygulama backend’inde önceden tanımlıdır (`942071131458-og4ua2r93n50cslv3jan1ab1ld4ncu7n.apps.googleusercontent.com`); farklı bir client kullanacaksan `GOOGLE_CLIENT_ID` ile override et. `GOOGLE_CLIENT_SECRET` Google Cloud Console’daki **Web application** OAuth client secret’ıdır ve yalnızca backend secret olarak saklanmalıdır; APK’ya veya `google-services.json` içine ekleme.
 - `GOOGLE_REDIRECT_URI`: Tam olarak backend callback adresi, ör. `https://api.example.com/oauth/google/callback`. Google Cloud Console → Credentials → ilgili Web OAuth client → Authorized redirect URIs alanına da bu URI’yi aynen ekle.
 - `GOOGLE_TOKEN_ENCRYPTION_KEY`: `cryptography.fernet.Fernet.generate_key()` ile oluşturulmuş kalıcı anahtar. Backend, kullanıcı refresh token’ını SQLite’ta bu anahtarla şifreler. Veritabanı ve anahtarı yedekle; anahtarı değiştirirsen kullanıcı Google hesabını yeniden bağlamalıdır.
 - Google Cloud’da Gmail API ve Google Drive API etkin olmalı. OAuth consent screen’de `openid`, `https://www.googleapis.com/auth/userinfo.email`, `https://www.googleapis.com/auth/gmail.send`, `https://www.googleapis.com/auth/drive.readonly` ve `https://www.googleapis.com/auth/drive.file` kapsamlarını tanımla; uygulama Testing durumundaysa hesabını test user olarak ekle. Google OAuth doğrulaması gerekebilir.

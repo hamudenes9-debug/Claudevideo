@@ -39,6 +39,10 @@ MAX_PAGE_BYTES = 2_000_000
 MAX_DRIVE_TEXT_CHARS = 20000
 MAX_MEMBERS = 5000
 MAX_WATCHES = 100
+# Public OAuth client ID supplied for this app. This is not a secret and may be
+# included in source; the client secret and token encryption key remain server-only.
+DEFAULT_GOOGLE_CLIENT_ID = "942071131458-og4ua2r93n50cslv3jan1ab1ld4ncu7n.apps.googleusercontent.com"
+
 GOOGLE_SCOPES = [
     "openid",
     "https://www.googleapis.com/auth/userinfo.email",
@@ -129,9 +133,13 @@ def smtp_ready() -> bool:
     return all(os.environ.get(key, "").strip() for key in ("GMAIL_USER", "GMAIL_APP_PASSWORD", "APP_PUBLIC_URL"))
 
 
+def google_client_id() -> str:
+    return os.environ.get("GOOGLE_CLIENT_ID", "").strip() or DEFAULT_GOOGLE_CLIENT_ID
+
+
 def google_oauth_configured() -> bool:
-    required = ("GOOGLE_CLIENT_ID", "GOOGLE_CLIENT_SECRET", "GOOGLE_REDIRECT_URI", "GOOGLE_TOKEN_ENCRYPTION_KEY")
-    if not all(os.environ.get(key, "").strip() for key in required):
+    required = ("GOOGLE_CLIENT_SECRET", "GOOGLE_REDIRECT_URI", "GOOGLE_TOKEN_ENCRYPTION_KEY")
+    if not google_client_id() or not all(os.environ.get(key, "").strip() for key in required):
         return False
     redirect = urllib.parse.urlsplit(os.environ["GOOGLE_REDIRECT_URI"].strip())
     local_http = redirect.scheme == "http" and redirect.hostname in {"localhost", "127.0.0.1"}
@@ -172,7 +180,7 @@ def google_access_token() -> str:
     except (InvalidToken, UnicodeError):
         raise RuntimeError("Google oturum anahtarı çözülemedi; hesabı yeniden bağla.") from None
     form = urllib.parse.urlencode({
-        "client_id": os.environ.get("GOOGLE_CLIENT_ID", "").strip(),
+        "client_id": google_client_id(),
         "client_secret": os.environ.get("GOOGLE_CLIENT_SECRET", "").strip(),
         "refresh_token": refresh_token,
         "grant_type": "refresh_token",
@@ -701,7 +709,7 @@ def google_auth_url():
         db.execute("DELETE FROM google_oauth_states WHERE created_at < ?", (cutoff,))
         db.execute("INSERT INTO google_oauth_states(state,created_at) VALUES(?,?)", (state, now_iso()))
     query = urllib.parse.urlencode({
-        "client_id": os.environ["GOOGLE_CLIENT_ID"].strip(),
+        "client_id": google_client_id(),
         "redirect_uri": os.environ["GOOGLE_REDIRECT_URI"].strip(),
         "response_type": "code",
         "scope": " ".join(GOOGLE_SCOPES),
@@ -738,7 +746,7 @@ def google_oauth_callback():
         return google_oauth_page("Backend Google OAuth ayarları eksik.", 503)
     form = urllib.parse.urlencode({
         "code": code,
-        "client_id": os.environ["GOOGLE_CLIENT_ID"].strip(),
+        "client_id": google_client_id(),
         "client_secret": os.environ["GOOGLE_CLIENT_SECRET"].strip(),
         "redirect_uri": os.environ["GOOGLE_REDIRECT_URI"].strip(),
         "grant_type": "authorization_code",
