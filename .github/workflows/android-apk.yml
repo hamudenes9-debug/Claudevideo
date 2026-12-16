@@ -78,7 +78,9 @@ jobs:
           PY
       - name: Report debug APK signing fingerprint
         run: |
-          keytool -list -v -keystore "$HOME/.android/debug.keystore" -storepass android -alias androiddebugkey | grep -E '^(Alias name:|SHA1:)'
+          set -o pipefail
+          cd android
+          ./gradlew signingReport --console=plain | grep -E 'Variant: debug|SHA1:'
       - name: Upload APK artifact
         uses: actions/upload-artifact@v6
         with:
