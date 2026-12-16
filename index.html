@@ -5,8 +5,8 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#090909">
   <meta name="description" content="Siyah-beyaz, mobil uyumlu Mini Sohbet YZ arayüzü.">
-  <!-- Set this to the HTTPS origin of the separately hosted API to enable email features on GitHub Pages. -->
-  <meta name="api-base-url" content="">
+  <!-- Supabase Edge Function backend; administrators may override it in the panel. -->
+  <meta name="api-base-url" content="https://vnsqwlrgnzrxqkqixqgz.supabase.co/functions/v1/mini-sohbet-api">
   <title>Mini Sohbet YZ</title>
   <style>
     :root {
@@ -740,7 +740,7 @@
             if (result.error) return result.error;
             return `BCC taslağı ${result.count} alıcıyla açıldı. E-posta uygulamasında kontrol edip Gönder’e bas.`;
           }
-          const result = await adminApi('/api/broadcast', { method: 'POST', body: JSON.stringify({ message }) });
+          const result = await adminApi('/api/broadcast', { method: 'POST', body: JSON.stringify({ message, confirmed: true }) });
           if (result.failed) return `${result.sent} üyeye gönderildi; ${result.failed} ileti gönderilemedi. Drive arşivi ${result.archived ? 'oluşturuldu' : 'oluşturulamadı'}.`;
           return result.archived ? `Duyuru ${result.sent} üyeye Gmail API ile gönderildi ve Drive’a arşivlendi.` : `Duyuru ${result.sent} üyeye Gmail API ile gönderildi; Drive arşivi oluşmadı: ${result.archive_error || 'Google Drive bağlantısını kontrol et.'}`;
         } catch (error) { return `Duyuru gönderilemedi: ${error.message}`; }
@@ -877,7 +877,8 @@
           if (value) {
             const parsed = new URL(value);
             if (parsed.protocol !== 'https:' && !['localhost', '127.0.0.1'].includes(parsed.hostname)) throw new Error('Güvenlik için backend HTTPS kullanmalı.');
-            apiBaseOverride = parsed.origin;
+            if (parsed.search || parsed.hash) throw new Error('API adresinde sorgu veya parça kullanılamaz.');
+            apiBaseOverride = parsed.href.replace(/\/+$/, '');
           } else apiBaseOverride = '';
           try { localStorage.setItem(API_BASE_STORAGE_KEY, apiBaseOverride); } catch (_) { /* Session can continue without persistence. */ }
           apiServerInput.value = apiBaseOverride;

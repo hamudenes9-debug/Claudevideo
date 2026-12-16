@@ -63,28 +63,16 @@ npm run android:debug
 
 ## GitHub Pages ile statik arayüz
 
-`main` dalındaki Pages workflow'u yalnızca `index.html` dosyasını GitHub Pages'e dağıtır. Site adresi: `https://hamudenes9-debug.github.io/Claudevideo/`. Pages HTML/CSS/JavaScript barındırır; Python backend çalıştırmadığı için üyelere otomatik e-posta gönderimi tek başına Pages üzerinde çalışmaz.
+`main` dalındaki Pages workflow'u statik arayüzü `https://hamudenes9-debug.github.io/Claudevideo/` adresinde yayınlar. Gmail/Drive ve üye yönetimi için kullanılan backend, `supabase/functions/mini-sohbet-api/index.ts` kaynaklı Supabase Edge Function'dır. Function URL'si `https://vnsqwlrgnzrxqkqixqgz.supabase.co/functions/v1/mini-sohbet-api`; arayüz bunu varsayılan API adresi olarak kullanır.
 
-E-posta özelliklerini açmak için aşağıdaki Python backend'ini ayrıca bir web host'a dağıt. Sonra yönetim panelindeki API adresi alanına backend HTTPS adresini yaz. Backend ortam değişkeninde GitHub Pages ve Capacitor origin'lerini `CORS_ORIGINS` listesine ekle. Yönetici tokenı yalnızca panelde girilir; OAuth client secret ve Google refresh token backend'de kalır.
+Supabase projesinde `members`, `watches`, `mail_log`, `google_oauth_states` ve `google_oauth_tokens` tabloları oluşturulmuştur. `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `GOOGLE_REDIRECT_URI`, `GOOGLE_TOKEN_ENCRYPTION_KEY`, `ADMIN_TOKEN` ve CORS ayarları Supabase Edge Function secrets bölümünde tutulur. Service-role anahtarı yalnızca function runtime'ında kullanılır; HTML veya APK'ya eklenmez. Yönetim anahtarını uygulamanın yönetim panelinde gir.
 
-## Python backend'ini internette yayınlama
+Google Cloud Console'da Gmail API ve Drive API'yi etkinleştir. OAuth consent screen'de `openid`, `https://www.googleapis.com/auth/userinfo.email`, `https://www.googleapis.com/auth/gmail.send`, `https://www.googleapis.com/auth/drive.readonly` ve `https://www.googleapis.com/auth/drive.file` kapsamlarını tanımla; uygulama Testing durumundaysa hesabını test user olarak ekle. İlgili Web OAuth client'ın **Authorized redirect URIs** bölümüne şu adresi aynen ekle: `https://vnsqwlrgnzrxqkqixqgz.supabase.co/functions/v1/mini-sohbet-api/oauth/google/callback`. `GOOGLE_CLIENT_SECRET` yalnızca Supabase secret olarak saklanmalıdır.
 
-Bir Python web servisi oluştur, `requirements.txt` kurulsun ve şu komutla başlasın:
+Google hesabı bağlanınca Gmail API her üyeye ayrı e-posta gönderir; gönderimden sonra Drive'a `.txt` arşivi yazılır. Google Docs, Sheets, Slides ve metin belgeleri sohbet bağlamına alınabilir; PDF/ikili dosyalar desteklenmez. Üyelere duyuru göndermeden önce arayüz alıcı sayısını/metin önizlemesini gösterir ve açık onay ister. Takip edilen URL'lerin kayıt ve silme uçları vardır; Edge Function sürümünde otomatik arka plan taraması etkin değildir.
 
-```sh
-gunicorn --workers 1 --threads 8 --bind 0.0.0.0:$PORT server:app
-```
+`server.py` eski, ayrı host'ta çalıştırılabilen Flask backend'i olarak tutulur; Supabase Edge Function secret'larını otomatik okuyamaz.
 
-Host panelinin **secret environment variables** bölümüne şunları ekle:
-
-- `ADMIN_TOKEN`: uzun ve rastgele bir yönetici anahtarı.
-- Google OAuth client ID uygulama backend’inde önceden tanımlıdır (`942071131458-m9iumhbjqpshppr8ulvaf6dsfe3mtqf2.apps.googleusercontent.com`); farklı bir client kullanacaksan `GOOGLE_CLIENT_ID` ile override et. `GOOGLE_CLIENT_SECRET` Google Cloud Console’daki **Web application** OAuth client secret’ıdır ve yalnızca backend secret olarak saklanmalıdır; APK’ya veya `google-services.json` içine ekleme.
-- `GOOGLE_REDIRECT_URI`: Tam olarak backend callback adresi, ör. `https://api.example.com/oauth/google/callback`. Google Cloud Console → Credentials → ilgili Web OAuth client → Authorized redirect URIs alanına da bu URI’yi aynen ekle.
-- `GOOGLE_TOKEN_ENCRYPTION_KEY`: `cryptography.fernet.Fernet.generate_key()` ile oluşturulmuş kalıcı anahtar. Backend, kullanıcı refresh token’ını SQLite’ta bu anahtarla şifreler. Veritabanı ve anahtarı yedekle; anahtarı değiştirirsen kullanıcı Google hesabını yeniden bağlamalıdır.
-- Google Cloud’da Gmail API ve Google Drive API etkin olmalı. OAuth consent screen’de `openid`, `https://www.googleapis.com/auth/userinfo.email`, `https://www.googleapis.com/auth/gmail.send`, `https://www.googleapis.com/auth/drive.readonly` ve `https://www.googleapis.com/auth/drive.file` kapsamlarını tanımla; uygulama Testing durumundaysa hesabını test user olarak ekle. Google OAuth doğrulaması gerekebilir.
-- `google-services.json` Android Firebase yapılandırmasıdır; bu backend OAuth akışında doğrudan kullanılmaz. Dosya/secret APK’ya kopyalanmamalıdır.
-- Google hesabı bağlanınca Gmail API ile her üyeye ayrı e-posta gönderilir; gönderimden sonra Drive’a bir `.txt` arşivi yazılır. Google Docs, Sheets, Slides ve düz metin belgeleri yönetim panelinden sohbet bağlamına içe alınabilir; PDF/ikili dosyalar desteklenmez.
-- `DATA_DIR` kalıcı disk olmalı (SQLite üye/token veritabanı burada tutulur); OAuth şifreleme anahtarı deployment’lar arasında sabit kalmalıdır.
 ### Telefonda 3B model
 
 Üstteki **3B modelini indir** düğmesine dokun. Uygulama yaklaşık 1,93 GB boyutundaki Qwen2.5-3B-Instruct Q4_K_M GGUF modelini ilk kez indirir ve uygulamanın özel depolamasında tutar; indirme tamamlanınca belleğe yükler. Sonraki sohbetler çevrimdışı ve cihazda çalışır. İndirme Wi-Fi üzerinden önerilir; model dosyası APK’ya dahil edilmez. Uygulama ayarlarından verileri temizlersen model dosyası da silinir.
@@ -100,7 +88,7 @@ Sohbete `Yayınla: Yeni içerik yayında! https://example.com` yaz. Uygulama al�
 
 ## Güvenlik ve sınırlar
 
-- Google OAuth refresh tokenı backend veritabanında Fernet ile şifrelenir; client secret ve şifreleme anahtarı yalnızca sunucu ortamındadır.
+- Google OAuth refresh tokenı Supabase veritabanında AES-GCM ile şifrelenir; client secret ve şifreleme anahtarı yalnızca Supabase Edge Function secrets içinde tutulur.
 - Üye ve duyuru API'leri `Authorization: Bearer <ADMIN_TOKEN>` ile korunur.
 - Yayınlama yalnızca sohbet komutu ve açık onaydan sonra gerçekleşir; arka plan site e-postaları devre dışıdır.
 - Gmail API ile gerçek gönderim için kendi Google hesabını yönetim panelinden OAuth ile bağla; gönderimden önce alıcı sayısı/metin gösterilir ve açık onay alınır.
