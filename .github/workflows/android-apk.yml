@@ -76,6 +76,9 @@ jobs:
           details = details.replace('%', '%25')
           print(f'::error title=Gradle build failure details::{details}')
           PY
+      - name: Report debug APK signing fingerprint
+        run: |
+          keytool -list -v -keystore "$HOME/.android/debug.keystore" -storepass android -alias androiddebugkey | grep -E '^(Alias name:|SHA1:)'
       - name: Upload APK artifact
         uses: actions/upload-artifact@v6
         with:
