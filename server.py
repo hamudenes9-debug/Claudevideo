@@ -41,7 +41,7 @@ MAX_MEMBERS = 5000
 MAX_WATCHES = 100
 # Public OAuth client ID supplied for this app. This is not a secret and may be
 # included in source; the client secret and token encryption key remain server-only.
-DEFAULT_GOOGLE_CLIENT_ID = "942071131458-og4ua2r93n50cslv3jan1ab1ld4ncu7n.apps.googleusercontent.com"
+DEFAULT_GOOGLE_CLIENT_ID = "942071131458-m9iumhbjqpshppr8ulvaf6dsfe3mtqf2.apps.googleusercontent.com"
 
 GOOGLE_SCOPES = [
     "openid",
