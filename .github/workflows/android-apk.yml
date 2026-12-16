@@ -78,9 +78,12 @@ jobs:
           PY
       - name: Report debug APK signing fingerprint
         run: |
-          set -o pipefail
           cd android
-          ./gradlew signingReport --console=plain | grep -E 'Variant: debug|SHA1:'
+          report="$(./gradlew signingReport --console=plain)"
+          printf '%s\n' "$report" | grep -E 'Variant: debug|SHA1:'
+          sha1="$(printf '%s\n' "$report" | awk '/Variant: debug/{debug=1; next} debug && /SHA1:/{sub(/^.*SHA1:[[:space:]]*/, ""); print; exit}')"
+          test -n "$sha1"
+          echo "::notice title=Debug APK SHA-1::$sha1"
       - name: Upload APK artifact
         uses: actions/upload-artifact@v6
         with:
