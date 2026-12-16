@@ -9,7 +9,7 @@ Mobil uyumlu siyah-beyaz sohbet arayüzü. Yönetim panelinden e-posta üyelerin
 - Yönetim panelinde kişi adı, e-posta ve klasör/grup ile üyeleri ekleme; klasörlere göre listeleme ve kaldırma.
 - Sohbette `Yayınla: Yeni içerik yayında! https://example.com` yaz; onaydan sonra backend her üyeye ayrı e-posta gönderir.
 - Hostsuz modda üyeler cihazda saklanır ve aynı komut, alıcıları BCC'ye koyan manuel e-posta taslağı açar.
-- OpenAI-uyumlu 7B–8B model ile e-posta kullanımı, güvenlik ve sorun giderme yanıtları; konu/gövde içeren mail taslağı hazırlama. Model gelen kutusuna erişmez ve tek başına e-posta göndermez.
+- Qwen2.5-3B-Instruct Q4_K_M yerel modelini telefona isteğe bağlı indirip sohbeti çevrimdışı çalıştırma. İlk indirme yaklaşık 1,93 GB; model APK’ya eklenmez. Model gelen kutusuna erişmez ve tek başına e-posta göndermez.
 - Gmail API ile kişiye özel selamlama; üyelere ayrı ayrı ileti gönderilir, alıcı adresleri birbirine gösterilmez. Kullanıcı OAuth ile Google hesabını bağlar; gönderim yalnızca `Yayınla:` komutu ve açık onayla yapılır, ardından Drive arşivi oluşturulur.
 - Google Drive'dan Docs, Sheets, Slides ve düz metin belgelerini sohbete bağlam olarak alıp modelden içerik hakkında yanıt/taslak isteme.
 - Her e-postada abonelikten çıkış bağlantısı.
@@ -85,18 +85,18 @@ Host panelinin **secret environment variables** bölümüne şunları ekle:
 - `google-services.json` Android Firebase yapılandırmasıdır; bu backend OAuth akışında doğrudan kullanılmaz. Dosya/secret APK’ya kopyalanmamalıdır.
 - Google hesabı bağlanınca Gmail API ile her üyeye ayrı e-posta gönderilir; gönderimden sonra Drive’a bir `.txt` arşivi yazılır. Google Docs, Sheets, Slides ve düz metin belgeleri yönetim panelinden sohbet bağlamına içe alınabilir; PDF/ikili dosyalar desteklenmez.
 - `DATA_DIR` kalıcı disk olmalı (SQLite üye/token veritabanı burada tutulur); OAuth şifreleme anahtarı deployment’lar arasında sabit kalmalıdır.
-- `MODEL_API_BASE_URL`: 7B–8B modeli sunan OpenAI-uyumlu chat-completions servisi (HTTPS; yerel geliştirmede localhost).
-- `MODEL_NAME`: sağlayıcının beklediği model kimliği (ör. Qwen 7B Instruct varyantı; kimlik sağlayıcıya göre değişir).
-- İsteğe bağlı `MODEL_API_KEY`: model servisinin API anahtarı; backend secret olarak eklemek önerilir.
+### Telefonda 3B model
 
-İstersen backend’e bağlandıktan sonra model anahtarını yönetim paneline de girebilirsin. Bu seçenek anahtarı yalnızca açık uygulama oturumunun belleğinde tutar ve HTTPS backend’e istek sırasında iletir; cihazda kaydetmez. Paylaşılan cihazlar için backend secret yöntemini kullan. Model sağlayıcısının kota ve ücretleri geçerli olabilir.
+Üstteki **3B modelini indir** düğmesine dokun. Uygulama yaklaşık 1,93 GB boyutundaki Qwen2.5-3B-Instruct Q4_K_M GGUF modelini ilk kez indirir ve uygulamanın özel depolamasında tutar; indirme tamamlanınca belleğe yükler. Sonraki sohbetler çevrimdışı ve cihazda çalışır. İndirme Wi-Fi üzerinden önerilir; model dosyası APK’ya dahil edilmez. Uygulama ayarlarından verileri temizlersen model dosyası da silinir.
+
+Modelin 2.048 token bağlam sınırı vardır; çok uzun mesajlarda önceki sohbetin bir bölümü kullanılmayabilir. Galaxy A37 5G’nin Türkiye’de satılan 8 GB RAM varyantı hedeflenmiştir; ilk yüklemede diğer ağır uygulamaları kapatmak yardımcı olabilir. Her cihazda hız/RAM davranışı farklıdır.
 - `APP_PUBLIC_URL`: uygulamanın HTTPS adresi (ör. `https://uygulamam.example.com`); abonelikten çıkış bağlantıları için gereklidir.
 - `DATA_DIR`: kalıcı disk/volume yolu (ör. `/var/data`).
 - `CORS_ORIGINS`: izin verilen web origin'leri, virgülle ayrılmış; ör. `https://hamudenes9-debug.github.io,https://localhost,capacitor://localhost`.
 
 **OAuth client secret, şifreleme anahtarı veya `ADMIN_TOKEN` değerini HTML/JavaScript'e, Git'e ya da sohbete koyma.** Host'ta kalıcı disk bağla ve SQLite kullanırken tek uygulama örneği çalıştır; veritabanı üyeleri ve şifreli Google tokenını saklar.
 
-Sohbete `Yayınla: Yeni içerik yayında! https://example.com` yaz. Uygulama alıcı sayısını ve metin önizlemesini gösterir; açık onaydan sonra backend Gmail API ile her üyeye ayrı ileti gönderir ve Drive'a arşivler. İçe alınan Drive belgesi yalnızca aktif sayfa oturumunda tutulur ve mail asistanı isteğinde kaynak bağlamı olarak backend'deki 7B–8B modele iletilir. Üyeleri yalnızca bildirim almayı kabul etmiş kişiler arasından ekle.
+Sohbete `Yayınla: Yeni içerik yayında! https://example.com` yaz. Uygulama alıcı sayısını ve metin önizlemesini gösterir; açık onaydan sonra backend Gmail API ile her üyeye ayrı ileti gönderir ve Drive'a arşivler. İçe alınan Drive belgesi aktif sayfa oturumunda tutulur; yanıtı internet bağlantısı olmadan telefondaki 3B model üretir. Üyeleri yalnızca bildirim almayı kabul etmiş kişiler arasından ekle.
 
 ## Güvenlik ve sınırlar
 
@@ -104,4 +104,4 @@ Sohbete `Yayınla: Yeni içerik yayında! https://example.com` yaz. Uygulama al�
 - Üye ve duyuru API'leri `Authorization: Bearer <ADMIN_TOKEN>` ile korunur.
 - Yayınlama yalnızca sohbet komutu ve açık onaydan sonra gerçekleşir; arka plan site e-postaları devre dışıdır.
 - Gmail API ile gerçek gönderim için kendi Google hesabını yönetim panelinden OAuth ile bağla; gönderimden önce alıcı sayısı/metin gösterilir ve açık onay alınır.
-- Genel sohbet yanıtları kural tabanlıdır; e-posta uzmanı yanıtları, backend’de uyumlu model servisi yapılandırılmışsa seçilen 7B–8B model tarafından üretilir.
+- 3B model indirildikten sonra genel sohbet ve mail taslakları telefonda yerel olarak üretilir. Model dosyası sohbet metinlerini herhangi bir yapay zekâ sunucusuna göndermez.
