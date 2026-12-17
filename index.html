@@ -162,6 +162,12 @@
     .word-count { white-space: nowrap; text-align: right; }
     .word-count.near-limit { color: #f0f0f0; }
     .notice { text-align: center; margin: 8px 2px 0; color: #777; font-size: 10px; line-height: 1.45; }
+    .login-gate[hidden] { display: none; }
+    .login-gate { position: fixed; inset: 0; z-index: 20; display: grid; place-items: center; padding: 24px; background: rgba(5,5,5,.98); }
+    .login-card { width: min(100%, 420px); padding: 28px; border: 1px solid var(--line); border-radius: 22px; background: #111; text-align: center; }
+    .login-card h2 { margin: 0 0 10px; font-size: 22px; }
+    .login-card p { color: var(--muted); font-size: 13px; line-height: 1.6; }
+    .login-card .admin-button { width: 100%; margin-top: 12px; }
     .admin-overlay[hidden] { display: none; }
     .admin-overlay {
       position: fixed; inset: 0; z-index: 10; display: grid; place-items: center;
@@ -241,6 +247,16 @@
   </style>
 </head>
 <body>
+  <div class="login-gate" id="login-gate">
+    <section class="login-card" aria-labelledby="login-title">
+      <div class="brand-mark" aria-hidden="true" style="margin:0 auto 16px">YZ</div>
+      <h2 id="login-title">Google ile giriş yap</h2>
+      <p>Google hesabınla giriş yap. Gmail gönderme ve Drive erişimi için izin ekranı açılır. Her hesabın kendi üyeleri ve duyuru arşivi olur.</p>
+      <button class="admin-button" id="google-login-start" type="button">Google ile devam et</button>
+      <button class="admin-button secondary" id="local-login-start" type="button">Sadece bu cihazda devam et</button>
+      <p class="admin-status" id="login-status" aria-live="polite"></p>
+    </section>
+  </div>
   <main class="app" aria-label="Mini Sohbet YZ">
     <header class="topbar">
       <div class="brand-mark" aria-hidden="true">YZ</div>
@@ -295,17 +311,10 @@
           <button class="icon-button" id="email-admin-close" type="button" aria-label="Yönetimi kapat">✕</button>
         </div>
         <div class="admin-locked" id="admin-locked">
-          <div class="admin-status">Yönetici anahtarını sunucuda tanımla ve burada gir. Anahtar sadece bu sekmede bellekte tutulur.</div>
-          <form class="admin-form" id="api-server-form" style="margin-bottom:8px">
-            <input class="admin-input" id="api-server-url" type="url" placeholder="https://api.sunucun.com" aria-label="E-posta backend adresi">
-            <button class="admin-button secondary" type="submit">API kaydet</button>
-          </form>
-          <form class="admin-form" id="admin-login-form">
-            <input class="admin-input" id="admin-token" type="password" autocomplete="current-password" placeholder="Yönetici anahtarı" aria-label="Yönetici anahtarı" required>
-            <button class="admin-button" type="submit">Backend'e bağlan</button>
-          </form>
+          <div class="admin-status">Üye listene ve Google hizmetlerine erişmek için Google hesabınla giriş yap.</div>
+          <button class="admin-button" id="google-login-panel" type="button">Google ile giriş yap</button>
           <button class="admin-button secondary" id="local-mode-start" type="button" style="width:100%;margin-top:8px">Hostsuz, bu cihazda kullan</button>
-          <p class="admin-note">Hostsuz modda kişiler yalnızca bu cihazda saklanır; duyuru e-posta uygulamasında BCC taslağı açar. 3B sohbet modeli telefonda yerel çalışır; Gmail/Drive otomasyonu için ayrıca backend gerekir.</p>
+          <p class="admin-note">Google hesabınla giriş yaptığında üyelerin ve Drive arşivlerin yalnızca o hesaba ait olur.</p>
         </div>
         <div class="admin-console" id="admin-console" hidden>
           <div class="admin-status" id="server-status">Sunucu durumu yükleniyor…</div>
@@ -501,18 +510,18 @@
       const adminConsole = document.getElementById('admin-console');
       const adminStatus = document.getElementById('server-status');
       let adminToken = '';
+      try { adminToken = sessionStorage.getItem('mini-sohbet-google-session') || ''; } catch (_) { /* Login again if storage is unavailable. */ }
+      const loginGate = document.getElementById('login-gate');
       let localModelLoaded = false;
       let localModelBusy = false;
       let driveSourceText = '';
       let driveSourceName = '';
       let cachedMembers = [];
-      const API_BASE_STORAGE_KEY = 'mini-sohbet-yz-api-base';
       const LOCAL_MODE_KEY = 'mini-sohbet-yz-local-mode';
       const LOCAL_MEMBERS_KEY = 'mini-sohbet-yz-local-members';
       let localMode = false;
       try { localMode = localStorage.getItem(LOCAL_MODE_KEY) === 'true'; } catch (_) { /* Local mode can still be enabled for this session. */ }
       let apiBaseOverride = document.querySelector('meta[name="api-base-url"]')?.content.trim().replace(/\/+$/, '') || '';
-      try { apiBaseOverride = localStorage.getItem(API_BASE_STORAGE_KEY) || apiBaseOverride; } catch (_) { /* Storage is optional. */ }
 
       async function adminApi(path, options = {}) {
         const headers = { 'Content-Type': 'application/json', ...(adminToken ? { Authorization: `Bearer ${adminToken}` } : {}), ...(options.headers || {}) };
@@ -525,6 +534,35 @@
           throw new Error(data.error || `Sunucu hatası (${response.status})`);
         }
         return data;
+      }
+      async function startGoogleLogin() {
+        const status = document.getElementById('login-status');
+        status.textContent = 'Google giriş ekranı hazırlanıyor…';
+        try {
+          const start = await fetch(`${apiBaseOverride}/api/auth/google/start`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' });
+          const info = await start.json().catch(() => ({}));
+          if (!start.ok) throw new Error(info.error || `Google giriş hatası (${start.status})`);
+          if (!window.openAuthInBrowser) throw new Error('Güvenli Google giriş penceresi açılamadı.');
+          await window.openAuthInBrowser(info.authorization_url);
+          status.textContent = 'Google’da Gmail ve Drive izinlerini onayla, sonra bu uygulamaya dön.';
+          for (let attempt = 0; attempt < 120; attempt++) {
+            await new Promise(resolve => setTimeout(resolve, 1500));
+            const response = await fetch(`${apiBaseOverride}/api/auth/google/session?state=${encodeURIComponent(info.state)}`);
+            const result = await response.json().catch(() => ({}));
+            if (!response.ok) throw new Error(result.error || 'Google oturumu alınamadı.');
+            if (!result.pending && result.session_token) {
+              adminToken = result.session_token;
+              try { sessionStorage.setItem('mini-sohbet-google-session', adminToken); } catch (_) { /* Memory session remains available. */ }
+              localMode = false;
+              loginGate.hidden = true;
+              adminOverlay.hidden = true;
+              if (window.closeAuthBrowser) await window.closeAuthBrowser();
+              await refreshAdmin();
+              return;
+            }
+          }
+          throw new Error('Google giriş zaman aşımına uğradı. Yeniden dene.');
+        } catch (error) { status.textContent = error.message || 'Google girişi başarısız.'; }
       }
       function humanSize(bytes) {
         if (!Number.isFinite(bytes) || bytes <= 0) return '';
@@ -713,7 +751,7 @@
       function openAdmin() {
         adminOverlay.hidden = false;
         if (localMode) { refreshLocalAdmin(); document.getElementById('member-name').focus(); }
-        else document.getElementById('admin-token').focus();
+        else if (!adminToken) loginGate.hidden = false;
       }
       function closeAdmin() { adminOverlay.hidden = true; }
       async function handleEmailCommand(text) {
@@ -869,55 +907,22 @@
       document.getElementById('email-admin-close').addEventListener('click', closeAdmin);
       adminOverlay.addEventListener('click', event => { if (event.target === adminOverlay) closeAdmin(); });
       document.addEventListener('keydown', event => { if (event.key === 'Escape' && !adminOverlay.hidden) closeAdmin(); });
-      const apiServerInput = document.getElementById('api-server-url');
-      apiServerInput.value = apiBaseOverride;
-      document.getElementById('api-server-form').addEventListener('submit', event => {
-        event.preventDefault(); const value = apiServerInput.value.trim().replace(/\/+$/, '');
-        try {
-          if (value) {
-            const parsed = new URL(value);
-            if (parsed.protocol !== 'https:' && !['localhost', '127.0.0.1'].includes(parsed.hostname)) throw new Error('Güvenlik için backend HTTPS kullanmalı.');
-            if (parsed.search || parsed.hash) throw new Error('API adresinde sorgu veya parça kullanılamaz.');
-            apiBaseOverride = parsed.href.replace(/\/+$/, '');
-          } else apiBaseOverride = '';
-          try { localStorage.setItem(API_BASE_STORAGE_KEY, apiBaseOverride); } catch (_) { /* Session can continue without persistence. */ }
-          apiServerInput.value = apiBaseOverride;
-          showToast(apiBaseOverride ? 'API adresi kaydedildi' : 'Sayfanın varsayılan API adresi kullanılacak');
-        } catch (error) { showToast(error.message || 'Geçerli bir API adresi gir.'); }
-      });
+      document.getElementById('google-login-start').addEventListener('click', startGoogleLogin);
+      document.getElementById('google-login-panel').addEventListener('click', startGoogleLogin);
+      document.getElementById('local-login-start').addEventListener('click', () => { activateLocalMode(); loginGate.hidden = true; });
       document.getElementById('local-mode-start').addEventListener('click', activateLocalMode);
-      document.getElementById('google-connect').addEventListener('click', async () => {
-        try {
-          const result = await adminApi('/api/google/auth-url', { method: 'POST', body: '{}' });
-          if (!window.openAuthInBrowser) throw new Error('Güvenli tarayıcı açılamadı.');
-          await window.openAuthInBrowser(result.authorization_url);
-          document.getElementById('google-account-status').textContent = 'Google girişini tamamla, sonra uygulamaya dön. Bağlantı durumu otomatik yenilenecek.';
-          let attempts = 0;
-          const poll = window.setInterval(async () => {
-            attempts += 1;
-            try {
-              const status = await adminApi('/api/status');
-              updateGoogleStatus(status);
-              if (status.google_connected || attempts >= 60) {
-                window.clearInterval(poll);
-                if (status.google_connected) await refreshAdmin();
-              }
-            } catch (_) { if (attempts >= 60) window.clearInterval(poll); }
-          }, 3000);
-        } catch (error) { adminMessage(error.message, true); }
-      });
+      document.getElementById('google-connect').addEventListener('click', startGoogleLogin);
       document.getElementById('google-status-refresh').addEventListener('click', async () => {
         try { await refreshAdmin(); }
         catch (error) { adminMessage(error.message, true); }
       });
       document.getElementById('google-disconnect').addEventListener('click', async () => {
-        if (!window.confirm('Google hesabının Gmail ve Drive bağlantısını kaldırayım mı?')) return;
+        if (!window.confirm('Bu Google hesabından çıkış yapılsın mı? Üye listen hesabında kalır.')) return;
         try {
-          const result = await adminApi('/api/google/disconnect', { method: 'POST', body: '{}' });
-          driveSourceText = ''; driveSourceName = '';
-          document.getElementById('drive-file-status').textContent = 'Drive belgesi seçilmedi.';
-          await refreshAdmin();
-          if (!result.revoked) adminMessage('Uygulamadaki Google erişimi silindi; Google tarafındaki izni Google Hesabı güvenlik ayarlarından kaldırman gerekebilir.', true);
+          await adminApi('/api/google/disconnect', { method: 'POST', body: '{}' });
+          adminToken = ''; driveSourceText = ''; driveSourceName = '';
+          try { sessionStorage.removeItem('mini-sohbet-google-session'); } catch (_) { /* optional */ }
+          loginGate.hidden = false; adminOverlay.hidden = true;
         } catch (error) { adminMessage(error.message, true); }
       });
       document.getElementById('drive-clear').addEventListener('click', () => {
@@ -934,22 +939,13 @@
           status.textContent = `“${result.name}” yüklendi (${result.text.length} karakter). Sohbette bu belgeyi kullanarak mail taslağı isteyebilirsin.`;
         } catch (error) { status.textContent = error.message; }
       });
-      document.getElementById('admin-login-form').addEventListener('submit', async event => {
-        event.preventDefault();
-        adminToken = document.getElementById('admin-token').value.trim();
-        const notice = adminLocked.querySelector('.admin-status');
-        notice.textContent = 'Sunucuya bağlanılıyor…'; notice.classList.remove('error', 'good');
-        try { await refreshAdmin(); }
-        catch (error) {
-          adminToken = ''; notice.textContent = error.message; notice.classList.add('error');
-        }
-      });
-      document.getElementById('admin-logout').addEventListener('click', () => {
-        adminToken = ''; driveSourceText = ''; driveSourceName = ''; localMode = false; document.getElementById('admin-token').value = '';
-        try { localStorage.removeItem(LOCAL_MODE_KEY); } catch (_) { /* Optional. */ }
-        adminConsole.hidden = true; adminLocked.hidden = false;
+      document.getElementById('admin-logout').addEventListener('click', async () => {
+        try { await adminApi('/api/auth/logout', { method: 'POST', body: '{}' }); } catch (_) { /* local logout must still work */ }
+        adminToken = ''; driveSourceText = ''; driveSourceName = ''; localMode = false;
+        try { sessionStorage.removeItem('mini-sohbet-google-session'); localStorage.removeItem(LOCAL_MODE_KEY); } catch (_) { /* Optional. */ }
+        adminConsole.hidden = true; adminLocked.hidden = false; adminOverlay.hidden = true; loginGate.hidden = false;
         document.getElementById('google-settings').hidden = true;
-        const notice = adminLocked.querySelector('.admin-status'); notice.textContent = 'Oturum kapatıldı. Backend anahtarıyla bağlanabilir veya hostsuz modu seçebilirsin.'; notice.classList.remove('error', 'good');
+        document.getElementById('login-status').textContent = 'Oturum kapatıldı.';
       });
       document.getElementById('member-form').addEventListener('submit', async event => {
         event.preventDefault();
@@ -972,6 +968,9 @@
       document.querySelectorAll('.suggestion').forEach(button => button.addEventListener('click', () => sendMessage(button.textContent)));
       refreshLocalModelBar();
       restore(); updateCount();
+      if (localMode) { loginGate.hidden = true; refreshLocalAdmin(); }
+      else if (adminToken) { loginGate.hidden = true; refreshAdmin().catch(() => { adminToken = ''; try { sessionStorage.removeItem('mini-sohbet-google-session'); } catch (_) {} loginGate.hidden = false; }); }
+      else loginGate.hidden = false;
     })();
   </script>
 </body>
