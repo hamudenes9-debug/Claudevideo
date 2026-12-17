@@ -43,7 +43,7 @@ jobs:
       - name: Set up Android SDK
         uses: android-actions/setup-android@v4
       - name: Install Android SDK platform and build tools
-        run: sdkmanager "platforms;android-36" "build-tools;36.0.0"
+        run: sdkmanager "platforms;android-36" "build-tools;36.0.0" "ndk;29.0.13113456"
       - name: Install Node dependencies
         run: npm ci
       - name: Prepare web app
@@ -59,7 +59,15 @@ jobs:
         run: |
           set -o pipefail
           cd android
-          ./gradlew assembleDebug --stacktrace --console=plain 2>&1 | tee ../gradle-build.log
+          for attempt in 1 2 3; do
+            if ./gradlew assembleDebug --stacktrace --console=plain --refresh-dependencies 2>&1 | tee ../gradle-build.log; then
+              exit 0
+            fi
+            result=${PIPESTATUS[0]}
+            if [ "$attempt" -eq 3 ]; then exit "$result"; fi
+            echo "Gradle dependency/build attempt $attempt failed; retrying in $((attempt * 10)) seconds."
+            sleep $((attempt * 10))
+          done
       - name: Surface Gradle failure details
         if: failure() && steps.gradle.outcome == 'failure'
         run: |
@@ -76,8 +84,16 @@ jobs:
           details = details.replace('%', '%25')
           print(f'::error title=Gradle build failure details::{details}')
           PY
+      - name: Report debug APK signing fingerprint
+        run: |
+          cd android
+          report="$(./gradlew signingReport --console=plain)"
+          printf '%s\n' "$report" | grep -E 'Variant: debug|SHA1:'
+          sha1="$(printf '%s\n' "$report" | awk '/Variant: debug/{debug=1; next} debug && /SHA1:/{sub(/^.*SHA1:[[:space:]]*/, ""); print; exit}')"
+          test -n "$sha1"
+          echo "::notice title=Debug APK SHA-1::$sha1"
       - name: Upload APK artifact
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v6
         with:
           name: mini-sohbet-yz-debug-apk
           path: android/app/build/outputs/apk/debug/app-debug.apk

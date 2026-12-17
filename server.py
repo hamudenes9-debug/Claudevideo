@@ -1,32 +1,34 @@
-"""Small authenticated mail/website-watch backend for Mini Sohbet YZ.
+"""Authenticated mail assistant and member-announcement backend.
 
 Run with: gunicorn --workers 1 --threads 8 --bind 0.0.0.0:$PORT server:app
-Keep SMTP credentials and ADMIN_TOKEN in server environment variables only.
+Keep Google OAuth secrets, token encryption key, model credentials, and ADMIN_TOKEN in server environment variables only.
 """
 from __future__ import annotations
 
+import base64
 import hashlib
 import hmac
 import html
 import ipaddress
+import json
 import os
 import re
 import secrets
 import smtplib
 import socket
 import sqlite3
-import threading
 import time
 import urllib.error
 import urllib.parse
 import urllib.request
 from contextlib import contextmanager
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from email.message import EmailMessage
 from html.parser import HTMLParser
 from pathlib import Path
 
 from flask import Flask, jsonify, request, send_from_directory
+from cryptography.fernet import Fernet, InvalidToken
 
 ROOT = Path(__file__).resolve().parent
 DATA_DIR = Path(os.environ.get("DATA_DIR", str(ROOT / "data")))
@@ -34,8 +36,20 @@ DATA_DIR.mkdir(parents=True, exist_ok=True)
 DB_PATH = DATA_DIR / "mini-sohbet.sqlite3"
 POLL_SECONDS = max(300, int(os.environ.get("POLL_INTERVAL_SECONDS", "900")))
 MAX_PAGE_BYTES = 2_000_000
+MAX_DRIVE_TEXT_CHARS = 20000
 MAX_MEMBERS = 5000
 MAX_WATCHES = 100
+# Public OAuth client ID supplied for this app. This is not a secret and may be
+# included in source; the client secret and token encryption key remain server-only.
+DEFAULT_GOOGLE_CLIENT_ID = "942071131458-m9iumhbjqpshppr8ulvaf6dsfe3mtqf2.apps.googleusercontent.com"
+
+GOOGLE_SCOPES = [
+    "openid",
+    "https://www.googleapis.com/auth/userinfo.email",
+    "https://www.googleapis.com/auth/gmail.send",
+    "https://www.googleapis.com/auth/drive.readonly",
+    "https://www.googleapis.com/auth/drive.file",
+]
 
 app = Flask(__name__, static_folder=None)
 app.config["MAX_CONTENT_LENGTH"] = 64 * 1024
@@ -84,6 +98,17 @@ def init_db() -> None:
                 sent_count INTEGER NOT NULL,
                 created_at TEXT NOT NULL
             );
+            CREATE TABLE IF NOT EXISTS google_oauth_states (
+                state TEXT PRIMARY KEY,
+                created_at TEXT NOT NULL
+            );
+            CREATE TABLE IF NOT EXISTS google_oauth_tokens (
+                id INTEGER PRIMARY KEY CHECK(id=1),
+                email TEXT NOT NULL,
+                encrypted_refresh_token TEXT NOT NULL,
+                scopes TEXT NOT NULL,
+                updated_at TEXT NOT NULL
+            );
         """)
         member_columns = {row["name"] for row in db.execute("PRAGMA table_info(members)").fetchall()}
         if "name" not in member_columns:
@@ -108,7 +133,96 @@ def smtp_ready() -> bool:
     return all(os.environ.get(key, "").strip() for key in ("GMAIL_USER", "GMAIL_APP_PASSWORD", "APP_PUBLIC_URL"))
 
 
+def google_client_id() -> str:
+    return os.environ.get("GOOGLE_CLIENT_ID", "").strip() or DEFAULT_GOOGLE_CLIENT_ID
+
+
+def google_oauth_configured() -> bool:
+    required = ("GOOGLE_CLIENT_SECRET", "GOOGLE_REDIRECT_URI", "GOOGLE_TOKEN_ENCRYPTION_KEY")
+    if not google_client_id() or not all(os.environ.get(key, "").strip() for key in required):
+        return False
+    redirect = urllib.parse.urlsplit(os.environ["GOOGLE_REDIRECT_URI"].strip())
+    local_http = redirect.scheme == "http" and redirect.hostname in {"localhost", "127.0.0.1"}
+    if (redirect.scheme != "https" and not local_http) or not redirect.hostname or redirect.username or redirect.password:
+        return False
+    if redirect.path != "/oauth/google/callback" or redirect.query or redirect.fragment:
+        return False
+    try:
+        google_fernet()
+    except RuntimeError:
+        return False
+    return True
+
+
+def google_account():
+    with db_connect() as db:
+        row = db.execute("SELECT email FROM google_oauth_tokens WHERE id=1").fetchone()
+    return row["email"] if row else ""
+
+
+def google_fernet() -> Fernet:
+    key = os.environ.get("GOOGLE_TOKEN_ENCRYPTION_KEY", "").strip().encode("ascii")
+    if not key:
+        raise RuntimeError("Sunucuda GOOGLE_TOKEN_ENCRYPTION_KEY yapılandırılmamış.")
+    try:
+        return Fernet(key)
+    except (ValueError, TypeError):
+        raise RuntimeError("GOOGLE_TOKEN_ENCRYPTION_KEY geçersiz.") from None
+
+
+def google_access_token() -> str:
+    with db_connect() as db:
+        row = db.execute("SELECT encrypted_refresh_token FROM google_oauth_tokens WHERE id=1").fetchone()
+    if not row:
+        raise RuntimeError("Önce yönetim panelinden Google hesabını bağla.")
+    try:
+        refresh_token = google_fernet().decrypt(row["encrypted_refresh_token"].encode("ascii")).decode("utf-8")
+    except (InvalidToken, UnicodeError):
+        raise RuntimeError("Google oturum anahtarı çözülemedi; hesabı yeniden bağla.") from None
+    form = urllib.parse.urlencode({
+        "client_id": google_client_id(),
+        "client_secret": os.environ.get("GOOGLE_CLIENT_SECRET", "").strip(),
+        "refresh_token": refresh_token,
+        "grant_type": "refresh_token",
+    }).encode("ascii")
+    req = urllib.request.Request("https://oauth2.googleapis.com/token", data=form,
+                                 headers={"Content-Type": "application/x-www-form-urlencoded"}, method="POST")
+    try:
+        with urllib.request.urlopen(req, timeout=25) as response:
+            data = json.loads(response.read(100_000).decode("utf-8"))
+    except urllib.error.HTTPError:
+        raise RuntimeError("Google oturumu yenilenemedi; yönetim panelinden Google hesabını yeniden bağla.") from None
+    except (urllib.error.URLError, TimeoutError, OSError, ValueError):
+        raise RuntimeError("Google kimlik sunucusuna ulaşılamadı.") from None
+    token = str(data.get("access_token", ""))
+    if not token:
+        raise RuntimeError("Google geçerli erişim anahtarı döndürmedi; hesabı yeniden bağla.")
+    return token
+
+
+def google_api_request(url: str, access_token: str, method: str = "GET", body: bytes | None = None,
+                       content_type: str = "application/json") -> bytes:
+    headers = {"Authorization": f"Bearer {access_token}"}
+    if content_type:
+        headers["Content-Type"] = content_type
+    req = urllib.request.Request(url, data=body, headers=headers, method=method)
+    try:
+        with urllib.request.urlopen(req, timeout=35) as response:
+            return response.read(MAX_PAGE_BYTES + 1)
+    except urllib.error.HTTPError as exc:
+        if exc.code == 401:
+            raise RuntimeError("Google erişimi süresi doldu; Google hesabını yeniden bağla.") from None
+        if exc.code == 403:
+            raise RuntimeError("Google hesabına gereken Gmail/Drive izni verilmemiş veya API etkin değil.") from None
+        if exc.code == 404:
+            raise RuntimeError("Google Drive dosyası bulunamadı veya bu hesap erişemiyor.") from None
+        raise RuntimeError(f"Google API isteği başarısız oldu (HTTP {exc.code}).") from None
+    except (urllib.error.URLError, TimeoutError, OSError):
+        raise RuntimeError("Google API’ye ulaşılamadı.") from None
+
+
 def require_admin():
+
     expected = os.environ.get("ADMIN_TOKEN", "").strip()
     supplied = request.headers.get("Authorization", "")
     supplied = supplied[7:].strip() if supplied.lower().startswith("bearer ") else ""
@@ -322,7 +436,7 @@ def monitor_loop() -> None:
 
 
 init_db()
-threading.Thread(target=monitor_loop, name="website-watch-monitor", daemon=True).start()
+# Announcement delivery is now user-triggered from chat; do not run background site polling.
 
 
 @app.after_request
@@ -356,8 +470,10 @@ def status():
         members = db.execute("SELECT COUNT(*) FROM members").fetchone()[0]
         watches = db.execute("SELECT COUNT(*) FROM watches").fetchone()[0]
         latest = db.execute("SELECT kind,url,sent_count,created_at FROM mail_log ORDER BY id DESC LIMIT 1").fetchone()
-    return jsonify(admin_configured=admin_ready(), smtp_configured=smtp_ready(), poll_seconds=POLL_SECONDS,
-                   member_count=members, watch_count=watches, latest=dict(latest) if latest else None)
+    google_email = google_account()
+    return jsonify(admin_configured=admin_ready(), smtp_configured=smtp_ready(),
+                   google_oauth_configured=google_oauth_configured(), google_connected=bool(google_email), google_email=google_email,
+                   poll_seconds=POLL_SECONDS, member_count=members, watch_count=watches, latest=dict(latest) if latest else None)
 
 
 @app.get("/api/members")
@@ -472,6 +588,269 @@ def send_announcement():
             return jsonify(error="Klasör adı en fazla 80 karakter olabilir."), 400
         sent = announce(url, message, group_name=group_name or None)
         return jsonify(ok=True, sent=sent)
+    except (ValueError, RuntimeError, smtplib.SMTPException, OSError) as exc:
+        return jsonify(error=str(exc)[:350]), 400
+
+
+
+def google_oauth_page(message: str, status: int = 200):
+    safe_message = html.escape(message)
+    return (f"<!doctype html><html lang='tr'><meta charset='utf-8'><meta name='viewport' content='width=device-width'>"
+            f"<title>Google bağlantısı</title><body style='font:16px system-ui;background:#101010;color:#f4f4f4;padding:36px;max-width:680px;margin:auto'>"
+            f"<h1>Google hesabı</h1><p>{safe_message}</p><p>Bu pencereyi kapatıp uygulamaya dön; yönetim panelinde durumu yenile.</p></body></html>",
+            status, {"Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store"})
+
+
+def google_file_id(raw: str) -> str:
+    value = (raw or "").strip()
+    if value.startswith("http://") or value.startswith("https://"):
+        parsed = urllib.parse.urlsplit(value)
+        match = re.search(r"/(?:document|spreadsheets|presentation|file)/(?:u/\d+/)?d/([A-Za-z0-9_-]+)", parsed.path)
+        if match:
+            value = match.group(1)
+        else:
+            value = urllib.parse.parse_qs(parsed.query).get("id", [""])[0]
+            if not value:
+                raise ValueError("Google Drive dosya bağlantısı tanınmadı.")
+    if not re.fullmatch(r"[A-Za-z0-9_-]{10,200}", value):
+        raise ValueError("Google Drive dosya ID’si geçersiz.")
+    return value
+
+
+def read_google_drive_text(raw_file_id: str) -> tuple[str, str, str]:
+    file_id = google_file_id(raw_file_id)
+    token = google_access_token()
+    metadata_url = "https://www.googleapis.com/drive/v3/files/" + urllib.parse.quote(file_id, safe="") + "?" + urllib.parse.urlencode({"fields": "id,name,mimeType"})
+    metadata = json.loads(google_api_request(metadata_url, token).decode("utf-8"))
+    name, mime = str(metadata.get("name", "Drive document")), str(metadata.get("mimeType", ""))
+    quoted_id = urllib.parse.quote(file_id, safe="")
+    export_types = {
+        "application/vnd.google-apps.document": "text/plain",
+        "application/vnd.google-apps.spreadsheet": "text/csv",
+        "application/vnd.google-apps.presentation": "text/plain",
+    }
+    if mime in export_types:
+        url = f"https://www.googleapis.com/drive/v3/files/{quoted_id}/export?" + urllib.parse.urlencode({"mimeType": export_types[mime]})
+    elif mime.startswith("text/") or mime in ("application/json", "application/rtf"):
+        url = f"https://www.googleapis.com/drive/v3/files/{quoted_id}?alt=media"
+    else:
+        raise ValueError("Şimdilik Google Docs, Sheets, Slides ve metin dosyaları içe alınabilir; PDF/ikili dosyaları desteklemiyoruz.")
+    raw = google_api_request(url, token, content_type="")
+    if len(raw) > MAX_PAGE_BYTES:
+        raise ValueError("Drive belgesi 2 MB sınırını aşıyor.")
+    text = raw.decode("utf-8", errors="replace").strip()
+    if not text:
+        raise ValueError("Drive belgesinde okunabilir metin yok.")
+    if len(text) > MAX_DRIVE_TEXT_CHARS:
+        text = text[:MAX_DRIVE_TEXT_CHARS]
+    return name, mime, text
+
+
+def archive_announcement_to_drive(subject: str, body: str, sent: int) -> dict:
+    token = google_access_token()
+    created = datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M UTC")
+    name = f"Duyuru - {datetime.now(timezone.utc).strftime('%Y%m%d-%H%M%S')}.txt"
+    content = f"{subject}\nTarih: {created}\nGönderilen üye sayısı: {sent}\n\n{body}\n"
+    boundary = "mini-sohbet-" + secrets.token_hex(16)
+    metadata = json.dumps({"name": name, "mimeType": "text/plain"}, ensure_ascii=False).encode("utf-8")
+    payload = (b"--" + boundary.encode() + b"\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n" + metadata +
+               b"\r\n--" + boundary.encode() + b"\r\nContent-Type: text/plain; charset=UTF-8\r\n\r\n" + content.encode("utf-8") +
+               b"\r\n--" + boundary.encode() + b"--")
+    url = "https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart&fields=id,name,webViewLink"
+    result = json.loads(google_api_request(url, token, method="POST", body=payload,
+                                          content_type=f"multipart/related; boundary={boundary}").decode("utf-8"))
+    return {"id": result.get("id", ""), "name": result.get("name", name), "url": result.get("webViewLink", "")}
+
+
+def send_to_google_members(subject: str, body: str) -> tuple[int, int]:
+    token = google_access_token()
+    sender = google_account()
+    with db_connect() as db:
+        members = db.execute("SELECT name,email,unsubscribe_token FROM members ORDER BY id").fetchall()
+    if not members:
+        raise RuntimeError("Henüz e-posta üyesi eklenmemiş.")
+    sent = failed = 0
+    for member in members:
+        message = EmailMessage()
+        message["To"] = member["email"]
+        message["From"] = sender
+        message["Subject"] = subject
+        unsubscribe_link = unsubscribe_url(member["unsubscribe_token"])
+        if unsubscribe_link:
+            message["List-Unsubscribe"] = f"<{unsubscribe_link}>"
+            message["List-Unsubscribe-Post"] = "List-Unsubscribe=One-Click"
+        personalized = f"Merhaba {member['name'] or 'arkadaş'},\n\n{body}"
+        if unsubscribe_link:
+            personalized += f"\n\nE-posta bildirimlerini durdurmak için bu bağlantıyı aç:\n{unsubscribe_link}"
+        message.set_content(personalized)
+        raw_message = base64.urlsafe_b64encode(message.as_bytes()).decode("ascii").rstrip("=")
+        request_body = json.dumps({"raw": raw_message}).encode("utf-8")
+        try:
+            google_api_request("https://gmail.googleapis.com/gmail/v1/users/me/messages/send", token,
+                               method="POST", body=request_body)
+            sent += 1
+        except RuntimeError:
+            failed += 1
+    if sent == 0:
+        raise RuntimeError("Google Gmail API hiçbir iletiyi kabul etmedi. Yetki ve kota ayarlarını kontrol et.")
+    return sent, failed
+
+
+@app.post("/api/google/auth-url")
+def google_auth_url():
+    error = require_admin()
+    if error:
+        return error
+    if not google_oauth_configured():
+        return jsonify(error="Backend’de GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET, GOOGLE_REDIRECT_URI ve GOOGLE_TOKEN_ENCRYPTION_KEY tanımla."), 503
+    state = secrets.token_urlsafe(32)
+    cutoff = (datetime.now(timezone.utc) - timedelta(minutes=10)).isoformat(timespec="seconds")
+    with db_connect() as db:
+        db.execute("DELETE FROM google_oauth_states WHERE created_at < ?", (cutoff,))
+        db.execute("INSERT INTO google_oauth_states(state,created_at) VALUES(?,?)", (state, now_iso()))
+    query = urllib.parse.urlencode({
+        "client_id": google_client_id(),
+        "redirect_uri": os.environ["GOOGLE_REDIRECT_URI"].strip(),
+        "response_type": "code",
+        "scope": " ".join(GOOGLE_SCOPES),
+        "access_type": "offline",
+        "prompt": "consent",
+        "include_granted_scopes": "true",
+        "state": state,
+    })
+    return jsonify(authorization_url="https://accounts.google.com/o/oauth2/v2/auth?" + query)
+
+
+@app.get("/oauth/google/callback")
+def google_oauth_callback():
+    provider_error = request.args.get("error", "")
+    if provider_error:
+        return google_oauth_page("Google yetkilendirmesi tamamlanmadı. Uygulamaya dönüp yeniden deneyebilirsin.", 400)
+    state = request.args.get("state", "")
+    code = request.args.get("code", "")
+    with db_connect() as db:
+        row = db.execute("SELECT created_at FROM google_oauth_states WHERE state=?", (state,)).fetchone()
+        if row:
+            db.execute("DELETE FROM google_oauth_states WHERE state=?", (state,))
+    if not row or not code:
+        return google_oauth_page("OAuth isteği geçersiz veya süresi dolmuş. Uygulamadan yeniden başlat.", 400)
+    try:
+        started = datetime.fromisoformat(row["created_at"])
+        if started.tzinfo is None:
+            started = started.replace(tzinfo=timezone.utc)
+        if datetime.now(timezone.utc) - started > timedelta(minutes=10):
+            return google_oauth_page("OAuth isteğinin süresi dolmuş. Uygulamadan yeniden başlat.", 400)
+    except (TypeError, ValueError):
+        return google_oauth_page("OAuth isteği geçersiz. Uygulamadan yeniden başlat.", 400)
+    if not google_oauth_configured():
+        return google_oauth_page("Backend Google OAuth ayarları eksik.", 503)
+    form = urllib.parse.urlencode({
+        "code": code,
+        "client_id": google_client_id(),
+        "client_secret": os.environ["GOOGLE_CLIENT_SECRET"].strip(),
+        "redirect_uri": os.environ["GOOGLE_REDIRECT_URI"].strip(),
+        "grant_type": "authorization_code",
+    }).encode("ascii")
+    req = urllib.request.Request("https://oauth2.googleapis.com/token", data=form,
+                                 headers={"Content-Type": "application/x-www-form-urlencoded"}, method="POST")
+    try:
+        with urllib.request.urlopen(req, timeout=30) as response:
+            token_data = json.loads(response.read(100_000).decode("utf-8"))
+        access_token = str(token_data.get("access_token", ""))
+        refresh_token = str(token_data.get("refresh_token", ""))
+        if not access_token:
+            raise RuntimeError("Google erişim anahtarı döndürmedi.")
+        profile = json.loads(google_api_request("https://www.googleapis.com/oauth2/v2/userinfo", access_token).decode("utf-8"))
+        email = str(profile.get("email", "")).strip()
+        if not email:
+            raise RuntimeError("Google hesabının e-posta adresini alamadım.")
+        granted_scopes = set(str(token_data.get("scope", "")).split())
+        missing_scopes = set(GOOGLE_SCOPES) - granted_scopes
+        if missing_scopes:
+            raise RuntimeError("Google hesabına Gmail gönderme ve Drive erişimi için istenen tüm izinleri ver.")
+        if not refresh_token:
+            with db_connect() as db:
+                existing = db.execute("SELECT email,encrypted_refresh_token FROM google_oauth_tokens WHERE id=1").fetchone()
+            if existing and existing["email"].casefold() == email.casefold():
+                refresh_token = google_fernet().decrypt(existing["encrypted_refresh_token"].encode("ascii")).decode("utf-8")
+        if not refresh_token:
+            raise RuntimeError("Google yenileme anahtarı vermedi. OAuth consent ekranında erişimi yeniden onayla.")
+        encrypted = google_fernet().encrypt(refresh_token.encode("utf-8")).decode("ascii")
+        with db_connect() as db:
+            db.execute("INSERT INTO google_oauth_tokens(id,email,encrypted_refresh_token,scopes,updated_at) VALUES(1,?,?,?,?) "
+                       "ON CONFLICT(id) DO UPDATE SET email=excluded.email, encrypted_refresh_token=excluded.encrypted_refresh_token, scopes=excluded.scopes, updated_at=excluded.updated_at",
+                       (email, encrypted, str(token_data.get("scope", "")), now_iso()))
+        return google_oauth_page(f"Google hesabı {email} bağlandı. Gmail ve Drive erişimi hazır.")
+    except (urllib.error.HTTPError, urllib.error.URLError, TimeoutError, OSError, ValueError, RuntimeError, InvalidToken) as exc:
+        return google_oauth_page(str(exc)[:400] or "Google hesabı bağlanamadı.", 502)
+
+
+@app.post("/api/google/disconnect")
+def google_disconnect():
+    error = require_admin()
+    if error:
+        return error
+    with db_connect() as db:
+        row = db.execute("SELECT encrypted_refresh_token FROM google_oauth_tokens WHERE id=1").fetchone()
+    revoked = False
+    if row:
+        try:
+            refresh_token = google_fernet().decrypt(row["encrypted_refresh_token"].encode("ascii")).decode("utf-8")
+            revoke_request = urllib.request.Request(
+                "https://oauth2.googleapis.com/revoke",
+                data=urllib.parse.urlencode({"token": refresh_token}).encode("ascii"),
+                headers={"Content-Type": "application/x-www-form-urlencoded"}, method="POST",
+            )
+            with urllib.request.urlopen(revoke_request, timeout=15):
+                revoked = True
+        except (RuntimeError, InvalidToken, UnicodeError, urllib.error.HTTPError, urllib.error.URLError, TimeoutError, OSError):
+            # Remove the local credentials even if Google revocation is temporarily unavailable.
+            pass
+    with db_connect() as db:
+        db.execute("DELETE FROM google_oauth_tokens WHERE id=1")
+    return jsonify(ok=True, revoked=revoked)
+
+
+@app.post("/api/google/drive/read")
+def google_drive_read():
+    error = require_admin()
+    if error:
+        return error
+    data = request.get_json(silent=True) or {}
+    try:
+        name, mime, text = read_google_drive_text(str(data.get("file_id", "")))
+        return jsonify(ok=True, name=name, mime_type=mime, text=text)
+    except (ValueError, RuntimeError) as exc:
+        return jsonify(error=str(exc)[:350]), 400
+
+
+@app.post("/api/broadcast")
+def send_broadcast():
+    error = require_admin()
+    if error:
+        return error
+    data = request.get_json(silent=True) or {}
+    message = str(data.get("message", "")).strip()
+    if not message:
+        return jsonify(error="Duyuru metni boş olamaz."), 400
+    if len(message) > 2000:
+        return jsonify(error="Duyuru metni en fazla 2000 karakter olabilir."), 400
+    # Keep the email subject single-line and derived from the user's announcement.
+    subject_line = " ".join(message.split()).replace("\r", " ").replace("\n", " ")
+    subject = f"Duyuru: {subject_line[:70]}" or "Duyuru"
+    try:
+        sent, failed = send_to_google_members(subject, message)
+        archive = None
+        archive_error = ""
+        try:
+            archive = archive_announcement_to_drive(subject, message, sent)
+        except (RuntimeError, ValueError, OSError) as exc:
+            archive_error = str(exc)[:250]
+        with db_connect() as db:
+            db.execute("INSERT INTO mail_log(kind,url,sent_count,created_at) VALUES(?,?,?,?)",
+                       ("broadcast", "", sent, now_iso()))
+        return jsonify(ok=True, sent=sent, failed=failed, archived=bool(archive), archive=archive,
+                       archive_error=archive_error)
     except (ValueError, RuntimeError, smtplib.SMTPException, OSError) as exc:
         return jsonify(error=str(exc)[:350]), 400
 
