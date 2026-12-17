@@ -1,6 +1,7 @@
 import { Browser } from '@capacitor/browser';
 import { Capacitor } from '@capacitor/core';
 
+window.isNativeApp = Capacitor.isNativePlatform();
 window.openAuthInBrowser = async (url) => {
   if (Capacitor.isNativePlatform()) {
     await Browser.open({ url, presentationStyle: 'fullscreen' });
