@@ -59,7 +59,15 @@ jobs:
         run: |
           set -o pipefail
           cd android
-          ./gradlew assembleDebug --stacktrace --console=plain 2>&1 | tee ../gradle-build.log
+          for attempt in 1 2 3; do
+            if ./gradlew assembleDebug --stacktrace --console=plain --refresh-dependencies 2>&1 | tee ../gradle-build.log; then
+              exit 0
+            fi
+            result=${PIPESTATUS[0]}
+            if [ "$attempt" -eq 3 ]; then exit "$result"; fi
+            echo "Gradle dependency/build attempt $attempt failed; retrying in $((attempt * 10)) seconds."
+            sleep $((attempt * 10))
+          done
       - name: Surface Gradle failure details
         if: failure() && steps.gradle.outcome == 'failure'
         run: |
