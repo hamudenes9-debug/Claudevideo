@@ -252,7 +252,7 @@
       <div class="brand-mark" aria-hidden="true" style="margin:0 auto 16px">YZ</div>
       <h2 id="login-title">Google ile giriş yap</h2>
       <p>Google hesabınla giriş yap. Gmail gönderme ve Drive erişimi için izin ekranı açılır. Her hesabın kendi üyeleri ve duyuru arşivi olur.</p>
-      <button class="admin-button" id="google-login-start" type="button">Google ile devam et</button>
+      <button class="admin-button" id="google-login-start" type="button" onclick="window.startGoogleLogin?.()">Google ile devam et</button>
       <button class="admin-button secondary" id="local-login-start" type="button">Sadece bu cihazda devam et</button>
       <p class="admin-status" id="login-status" aria-live="polite"></p>
     </section>
@@ -537,20 +537,23 @@
       }
       async function startGoogleLogin() {
         const status = document.getElementById('login-status');
+        const isNativeApp = Boolean(window.isNativeApp || (location.protocol === 'https:' && location.hostname === 'localhost') || location.protocol === 'capacitor:');
+        const loginButtons = [document.getElementById('google-login-start'), document.getElementById('google-login-panel')];
         let authPopup = null;
+        loginButtons.forEach(button => { if (button) button.disabled = true; });
         status.textContent = 'Google giriş ekranı hazırlanıyor…';
         try {
           // Open a web popup synchronously from the tap so browser popup blockers do not
           // reject it after the API request's await. Android uses the native Browser plugin.
-          if (!window.isNativeApp) {
+          if (!isNativeApp) {
             authPopup = window.open('about:blank', 'mini-sohbet-google-login');
             if (!authPopup) throw new Error('Google giriş penceresi engellendi; açılır pencerelere izin verip yeniden dene.');
           }
           const start = await fetch(`${apiBaseOverride}/api/auth/google/start`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' });
           const info = await start.json().catch(() => ({}));
           if (!start.ok) throw new Error(info.error || `Google giriş hatası (${start.status})`);
-          if (window.isNativeApp) {
-            if (!window.openAuthInBrowser) throw new Error('Güvenli Google giriş penceresi açılamadı.');
+          if (isNativeApp) {
+            if (!window.openAuthInBrowser) throw new Error('Android tarayıcı bileşeni yüklenemedi; uygulamayı güncelleyip yeniden dene.');
             await window.openAuthInBrowser(info.authorization_url);
           } else authPopup.location.href = info.authorization_url;
           status.textContent = 'Google’da Gmail ve Drive izinlerini onayla, sonra bu uygulamaya dön.';
@@ -574,8 +577,11 @@
         } catch (error) {
           if (authPopup && !authPopup.closed) authPopup.close();
           status.textContent = error.message || 'Google girişi başarısız.';
+        } finally {
+          loginButtons.forEach(button => { if (button) button.disabled = false; });
         }
       }
+      window.startGoogleLogin = startGoogleLogin;
       function humanSize(bytes) {
         if (!Number.isFinite(bytes) || bytes <= 0) return '';
         return `${(bytes / 1_000_000_000).toFixed(2)} GB`;
@@ -919,7 +925,6 @@
       document.getElementById('email-admin-close').addEventListener('click', closeAdmin);
       adminOverlay.addEventListener('click', event => { if (event.target === adminOverlay) closeAdmin(); });
       document.addEventListener('keydown', event => { if (event.key === 'Escape' && !adminOverlay.hidden) closeAdmin(); });
-      document.getElementById('google-login-start').addEventListener('click', startGoogleLogin);
       document.getElementById('google-login-panel').addEventListener('click', startGoogleLogin);
       document.getElementById('local-login-start').addEventListener('click', () => { activateLocalMode(); loginGate.hidden = true; });
       document.getElementById('local-mode-start').addEventListener('click', activateLocalMode);
